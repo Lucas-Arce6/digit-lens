@@ -14,3 +14,9 @@ INK_SOFT = "#5b6675"  # texto secundario
 GRID = "#d6e4ef"  # cuadrícula celeste del cuaderno (líneas de fondo)
 ACCENT = "#2350c4"  # azul birome: lo que importa en cada gráfico
 CONTEXT = "#7a8595"  # gris: lo demás
+
+# Pesos de las neuronas (etapa 2): azul suma, naranja resta, como en el Proyecto 1; el cero es
+# el papel. Par validado con el script de dataviz sobre PAPER (contraste, daltonismo y visión
+# normal: todo pasa).
+POSITIVE = ACCENT
+NEGATIVE = "#c8661a"  # naranja

@@ -2,10 +2,14 @@
 
 from pathlib import Path
 
+import torch
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch, Rectangle
 
 from digits import theme
 from digits.benchmark import RaceResult
+from digits.training import EpochStats
 
 BAR_HEIGHT = 0.34  # alto de cada barra, en "filas" (fina: el resto del renglón queda de aire)
 END_RADIUS_PX = 4  # esquina redondeada en la punta de la barra; el lado del cero queda recto
@@ -19,6 +23,21 @@ def _pyplot():
     import matplotlib.pyplot as plt
 
     return plt
+
+
+def decimal(value: float, decimals: int = 1) -> str:
+    """Número con coma decimal, como se escribe acá: 5,9."""
+    return f"{value:.{decimals}f}".replace(".", ",")
+
+
+def thousands(count: int) -> str:
+    """Entero con punto de miles: 101.770."""
+    return f"{count:,}".replace(",", ".")
+
+
+def percent(fraction: float, decimals: int = 1) -> str:
+    """0.9876 → '98,8%'."""
+    return f"{decimal(fraction * 100, decimals)}%"
 
 
 def format_times(speedup: float) -> str:
@@ -100,6 +119,283 @@ def save_race_chart(results: list[RaceResult], path: Path, subtitle: str = "") -
             fontsize=11,
         )
 
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=theme.PAPER)
+    plt.close(fig)
+
+
+# --- Etapa 2: entrenamiento -----------------------------------------------------------------
+
+LINE_WIDTH = 2.0
+MARKER_SIZE = 5  # puntos chicos en cada época (son pocas): se ve dónde hay dato
+
+
+def _style_axis(ax) -> None:
+    """Ejes discretos: grilla celeste de cuaderno, sin marco arriba ni a la derecha."""
+    ax.set_facecolor(theme.PAPER)
+    ax.grid(True, color=theme.GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(theme.INK_SOFT)
+    ax.tick_params(colors=theme.INK_SOFT, labelsize=9)
+
+
+def save_training_chart(
+    history: list[EpochStats], best_epoch: int, path: Path, title: str, subtitle: str = ""
+) -> None:
+    """Dos paneles, uno al lado del otro: el error (tiene que bajar) y el acierto (subir).
+
+    Validación en el acento (es lo que importa: dibujos que no practicó) y entrenamiento en
+    gris. Si las dos líneas se separan (entrenamiento sigue mejorando y validación no), la red
+    se está memorizando los ejercicios: sobreajuste. La línea punteada es la mejor época.
+    """
+    plt = _pyplot()
+    epochs = [s.epoch for s in history]
+    fig, (ax_loss, ax_acc) = plt.subplots(1, 2, figsize=(11, 4.4), dpi=150)
+    fig.patch.set_facecolor(theme.PAPER)
+    fig.text(0.02, 0.95, title, color=theme.INK, fontsize=13, va="top")
+    if subtitle:  # por ejemplo, cómo leer las curvas cuando se practica con dibujos movidos
+        fig.text(0.02, 0.885, subtitle, color=theme.INK_SOFT, fontsize=9.5, va="top")
+    legend_y = 0.84 if subtitle else 0.89
+    # Leyenda: la marca con el color de la serie y el texto en tinta (además de los nombres al
+    # final de las líneas).
+    handles = [
+        Line2D(
+            [],
+            [],
+            color=theme.ACCENT,
+            linewidth=LINE_WIDTH,
+            marker="o",
+            markersize=MARKER_SIZE,
+            label="validación",
+        ),
+        Line2D(
+            [],
+            [],
+            color=theme.CONTEXT,
+            linewidth=LINE_WIDTH,
+            marker="o",
+            markersize=MARKER_SIZE,
+            label="entrenamiento",
+        ),
+        Line2D(
+            [],
+            [],
+            color=theme.INK_SOFT,
+            linewidth=1,
+            linestyle=(0, (2, 3)),
+            label=f"mejor época: {best_epoch}",
+        ),
+    ]
+    fig.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.012, legend_y),
+        ncol=3,
+        frameon=False,
+        labelcolor=theme.INK,
+        fontsize=9.5,
+        handlelength=2.2,
+        columnspacing=1.6,
+    )
+    fig.subplots_adjust(
+        left=0.06, right=0.865, top=0.67 if subtitle else 0.72, bottom=0.12, wspace=0.3
+    )
+
+    panels = (
+        (
+            ax_loss,
+            "Error (más bajo, mejor)",
+            [s.train_loss for s in history],
+            [s.val_loss for s in history],
+            lambda v: decimal(v, 2),
+        ),
+        (
+            ax_acc,
+            "Acierto (más alto, mejor)",
+            [s.train_acc * 100 for s in history],
+            [s.val_acc * 100 for s in history],
+            lambda v: f"{decimal(v)}%",
+        ),
+    )
+    for ax, label, train_values, val_values, fmt in panels:
+        _style_axis(ax)
+        ax.set_title(label, color=theme.INK, fontsize=10.5, loc="left", pad=8)
+        ax.plot(
+            epochs,
+            train_values,
+            color=theme.CONTEXT,
+            linewidth=LINE_WIDTH,
+            marker="o",
+            markersize=MARKER_SIZE,
+        )
+        ax.plot(
+            epochs,
+            val_values,
+            color=theme.ACCENT,
+            linewidth=LINE_WIDTH,
+            marker="o",
+            markersize=MARKER_SIZE,
+        )
+        ax.axvline(best_epoch, color=theme.INK_SOFT, linewidth=1, linestyle=(0, (2, 3)))
+        ax.set_xlabel("época", color=theme.INK_SOFT, fontsize=9)
+        ax.set_xticks(epochs if len(epochs) <= 12 else epochs[:: max(1, len(epochs) // 10)])
+        # fmt=fmt: el formato se usa al guardar, cuando el for ya pasó al otro panel.
+        ax.yaxis.set_major_formatter(lambda v, _, fmt=fmt: fmt(v))
+        # Nombre y valor al final de cada línea: se lee sin ir a la leyenda.
+        for values, name in ((val_values, "validación"), (train_values, "entrenamiento")):
+            # Los nombres van solo en el panel del acierto: en el del error, el nombre se
+            # pisaría con los números del panel de al lado (y la leyenda ya los dice).
+            ax.annotate(
+                f"{fmt(values[-1])} {name}" if ax is ax_acc else fmt(values[-1]),
+                (epochs[-1], values[-1]),
+                xytext=(8, 0),
+                textcoords="offset points",
+                va="center",
+                color=theme.INK,
+                fontsize=8.5,
+                annotation_clip=False,
+            )
+        if len(epochs) == 1:
+            ax.set_xlim(0.5, 1.5)
+    _separate_end_labels(ax_loss)
+    _separate_end_labels(ax_acc)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=theme.PAPER)
+    plt.close(fig)
+
+
+def _separate_end_labels(ax, min_gap_px: float = 12) -> None:
+    """Si las dos etiquetas del final quedan encimadas, las abre un poco en vertical."""
+    labels = [t for t in ax.texts]
+    if len(labels) != 2:
+        return
+    ax.figure.canvas.draw()
+    y = [t.get_window_extent().y0 for t in labels]
+    gap = abs(y[0] - y[1])
+    if gap >= min_gap_px:
+        return
+    push = (min_gap_px - gap) / 2 + 1
+    upper, lower = (0, 1) if y[0] >= y[1] else (1, 0)
+    for index, sign in ((upper, 1), (lower, -1)):
+        x_off, y_off = labels[index].xyann
+        labels[index].xyann = (x_off, y_off + sign * push)
+
+
+def _ink_on_paper():
+    """Escala para mostrar un dibujo de MNIST como tinta sobre papel (0 = papel, 1 = tinta)."""
+    return LinearSegmentedColormap.from_list("tinta", [theme.PAPER, theme.INK])
+
+
+def save_mistakes_gallery(
+    images: torch.Tensor,
+    predictions: torch.Tensor,
+    labels: torch.Tensor,
+    path: Path,
+    limit: int = 40,
+) -> None:
+    """La galería de errores: los dibujos de test que la red erró, con lo que dijo.
+
+    Muchas veces el error se entiende al verlo: un 4 que parece 9, un 7 con palito que parece 2.
+    Si los errores son dibujos claros, la red tiene para mejorar; si son garabatos, no tanto.
+    """
+    plt = _pyplot()
+    wrong = (predictions != labels).nonzero().flatten()
+    shown = wrong[:limit]
+    columns = 8
+    rows = max(1, -(-len(shown) // columns))
+    fig, axes = plt.subplots(rows, columns, figsize=(10, 1.45 * rows + 1.0), dpi=150, squeeze=False)
+    fig.patch.set_facecolor(theme.PAPER)
+    fig.text(
+        0.02,
+        1 - 0.28 / (1.45 * rows + 1.0),
+        f"Los que erró: {thousands(len(wrong))} de {thousands(len(labels))} dibujos de test",
+        color=theme.INK,
+        fontsize=13,
+        va="top",
+    )
+    fig.text(
+        0.02,
+        1 - 0.62 / (1.45 * rows + 1.0),
+        f"Abajo de cada uno: lo que era y lo que dijo la red (se muestran {len(shown)})",
+        color=theme.INK_SOFT,
+        fontsize=9.5,
+        va="top",
+    )
+    fig.subplots_adjust(
+        left=0.02,
+        right=0.98,
+        bottom=0.4 / (1.45 * rows + 1.0),
+        top=1 - 1.0 / (1.45 * rows + 1.0),
+        hspace=0.45,
+        wspace=0.12,
+    )
+    cmap = _ink_on_paper()
+    for ax in axes.flat:
+        ax.axis("off")
+    for ax, index in zip(axes.flat, shown.tolist()):
+        ax.imshow(images[index].numpy(), cmap=cmap, vmin=0, vmax=255, interpolation="nearest")
+        ax.set_title(
+            f"era {labels[index].item()} · dijo {predictions[index].item()}",
+            color=theme.INK,
+            fontsize=8.5,
+            y=-0.22,
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=theme.PAPER)
+    plt.close(fig)
+
+
+def save_neurons_gallery(weights: torch.Tensor, path: Path, count: int = 24) -> None:
+    """Qué busca cada neurona de la red simple: sus 784 pesos dibujados como una imagen.
+
+    Azul: si hay tinta ahí, la neurona se enciende (suma). Naranja: si hay tinta ahí, se apaga
+    (resta). Papel: no le importa. Cada neurona tiene su propia escala (la más intensa de cada
+    una llega al color pleno), para que se vea su forma aunque sus pesos sean chicos.
+    """
+    plt = _pyplot()
+    shown = weights[:count].detach().float().cpu()
+    columns = 8
+    rows = -(-len(shown) // columns)
+    height = 1.3 * rows + 1.0
+    fig, axes = plt.subplots(rows, columns, figsize=(10, height), dpi=150, squeeze=False)
+    fig.patch.set_facecolor(theme.PAPER)
+    fig.text(
+        0.02,
+        1 - 0.28 / height,
+        "Qué busca cada neurona de la red simple",
+        color=theme.INK,
+        fontsize=13,
+        va="top",
+    )
+    fig.text(
+        0.02,
+        1 - 0.62 / height,
+        f"Sus 784 pesos como una imagen de 28×28 (las primeras {len(shown)} de "
+        f"{len(weights)}). Azul: tinta ahí la enciende · naranja: tinta ahí la apaga",
+        color=theme.INK_SOFT,
+        fontsize=9.5,
+        va="top",
+    )
+    fig.subplots_adjust(
+        left=0.02, right=0.98, bottom=0.35 / height, top=1 - 0.95 / height, hspace=0.35, wspace=0.12
+    )
+    cmap = LinearSegmentedColormap.from_list("pesos", [theme.NEGATIVE, theme.PAPER, theme.POSITIVE])
+    for ax in axes.flat:
+        ax.axis("off")
+    for number, (ax, neuron) in enumerate(zip(axes.flat, shown), start=1):
+        strongest = neuron.abs().max().item() or 1.0
+        ax.imshow(
+            neuron.reshape(28, 28).numpy(),
+            cmap=cmap,
+            vmin=-strongest,
+            vmax=strongest,
+            interpolation="nearest",
+        )
+        ax.set_title(f"neurona {number}", color=theme.INK_SOFT, fontsize=8, y=-0.2)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, facecolor=theme.PAPER)
     plt.close(fig)
