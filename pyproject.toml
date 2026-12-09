@@ -1,0 +1,11 @@
+[project]
+name = "digit-lens"
+version = "0.1.0"
+description = "Draw a digit and see what a convolutional neural network sees (PyTorch on a GPU, FastAPI)."
+requires-python = ">=3.13"
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

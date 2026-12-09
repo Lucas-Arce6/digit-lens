@@ -5,7 +5,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Data and training results (regenerated)
+# Lo que se baja o generan los programas (se regenera)
 data/
 checkpoints/
 runs/
