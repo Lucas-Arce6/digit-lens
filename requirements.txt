@@ -1,0 +1,11 @@
+# Versiones fijas: las mismas con las que se entrenó y se midió todo (Python 3.13).
+# PyTorch con CUDA 13.2 (anda en placas NVIDIA desde la serie RTX 20): sale del índice de PyTorch.
+--extra-index-url https://download.pytorch.org/whl/cu132
+torch==2.15.0+cu132
+torchvision==0.29.2+cu132
+numpy==2.5.5
+matplotlib==3.11.2
+
+# Para desarrollar: tests y formato.
+pytest==9.2.0
+ruff==0.17.6
