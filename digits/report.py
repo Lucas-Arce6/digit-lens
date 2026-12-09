@@ -6,9 +6,11 @@ import torch
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch, Rectangle
+from matplotlib.text import Annotation
 
 from digits import theme
 from digits.benchmark import RaceResult
+from digits.race import RunResult
 from digits.training import EpochStats
 
 BAR_HEIGHT = 0.34  # alto de cada barra, en "filas" (fina: el resto del renglón queda de aire)
@@ -270,7 +272,8 @@ def save_training_chart(
 
 def _separate_end_labels(ax, min_gap_px: float = 12) -> None:
     """Si las dos etiquetas del final quedan encimadas, las abre un poco en vertical."""
-    labels = [t for t in ax.texts]
+    # Solo las etiquetas de punta de línea (annotate): no los textos sueltos del panel.
+    labels = [t for t in ax.texts if isinstance(t, Annotation)]
     if len(labels) != 2:
         return
     ax.figure.canvas.draw()
@@ -396,6 +399,138 @@ def save_neurons_gallery(weights: torch.Tensor, path: Path, count: int = 24) -> 
             interpolation="nearest",
         )
         ax.set_title(f"neurona {number}", color=theme.INK_SOFT, fontsize=8, y=-0.2)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=theme.PAPER)
+    plt.close(fig)
+
+
+# --- Etapa 3: la carrera entre corregir errores y la evolución ------------------------------
+
+METHOD_NAMES = {"backprop": "corregir errores", "evolution": "evolución"}
+METHOD_COLORS = {"backprop": theme.BACKPROP, "evolution": theme.EVOLUTION}
+
+
+def more_errors(backprop_acc: float, evolution_acc: float) -> str:
+    """Cuántos errores hace la evolución al lado de corregir errores: '6 veces más errores'."""
+    backprop_errors, evolution_errors = 1 - backprop_acc, 1 - evolution_acc
+    if backprop_errors <= 0:
+        return "errores, contra ninguno"
+    ratio = evolution_errors / backprop_errors
+    if ratio < 1:
+        return "menos errores"
+    text = f"{ratio:.0f}" if ratio >= 3.95 else decimal(ratio)
+    return f"{text} veces más errores"
+
+
+def save_evolution_chart(results: list[RunResult], path: Path, seconds: float) -> None:
+    """Un panel por tamaño de red: el acierto en validación contra los segundos de GPU.
+
+    En cada panel corren las dos formas de aprender con la misma red y el mismo reloj. De
+    izquierda a derecha la red crece: si la distancia entre las dos líneas se abre, la
+    evolución se queda más atrás cuanto más grande es la red. Todos los paneles comparten el
+    eje del acierto (de 0 a 100%), para comparar alturas de un vistazo.
+    """
+    plt = _pyplot()
+    sizes = sorted({r.hidden_size for r in results})
+    fig, axes = plt.subplots(
+        1, len(sizes), figsize=(2.9 * len(sizes) + 1.3, 4.4), dpi=150, sharey=True, squeeze=False
+    )
+    axes = axes[0]
+    fig.patch.set_facecolor(theme.PAPER)
+    fig.text(
+        0.02,
+        0.95,
+        f"La misma red, {decimal(seconds, 0)} segundos de GPU: corregir errores contra evolución",
+        color=theme.INK,
+        fontsize=13,
+        va="top",
+    )
+    fig.text(
+        0.02,
+        0.885,
+        "Acierto en validación (dibujos que no practicó) mientras aprende. De izquierda a "
+        "derecha, redes más grandes",
+        color=theme.INK_SOFT,
+        fontsize=9.5,
+        va="top",
+    )
+    handles = [
+        Line2D([], [], color=METHOD_COLORS[m], linewidth=LINE_WIDTH, label=METHOD_NAMES[m])
+        for m in ("backprop", "evolution")
+    ]
+    fig.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.012, 0.84),
+        ncol=2,
+        frameon=False,
+        labelcolor=theme.INK,
+        fontsize=9.5,
+        handlelength=2.2,
+        columnspacing=1.6,
+    )
+    fig.subplots_adjust(left=0.05, right=0.95, top=0.68, bottom=0.13, wspace=0.42)
+
+    for ax, size in zip(axes, sizes):
+        _style_axis(ax)
+        runs = {r.method: r for r in results if r.hidden_size == size}
+        weights = next(iter(runs.values())).n_weights
+        ax.set_title(
+            f"{size} neuronas · {thousands(weights)} números",
+            color=theme.INK,
+            fontsize=10,
+            loc="left",
+            pad=8,
+        )
+        for method in ("evolution", "backprop"):  # backprop encima: es la referencia
+            if method not in runs:
+                continue
+            run = runs[method]
+            x = [p.seconds for p in run.points]
+            y = [p.val_acc * 100 for p in run.points]
+            color = METHOD_COLORS[method]
+            ax.plot(x, y, color=color, linewidth=LINE_WIDTH, solid_capstyle="round")
+            # Un punto al final, con un anillo de papel para que se separe de la otra línea.
+            ax.plot(
+                x[-1:],
+                y[-1:],
+                marker="o",
+                markersize=MARKER_SIZE + 1,
+                color=color,
+                markeredgecolor=theme.PAPER,
+                markeredgewidth=1.5,
+            )
+            ax.annotate(
+                f"{decimal(y[-1])}%",
+                (x[-1], y[-1]),
+                xytext=(6, 0),
+                textcoords="offset points",
+                va="center",
+                color=theme.INK,
+                fontsize=8.5,
+                annotation_clip=False,
+            )
+        ax.set_xlim(0, seconds)
+        ax.set_ylim(0, 100)
+        ax.set_xlabel("segundos de GPU", color=theme.INK_SOFT, fontsize=9)
+        ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
+        if len(runs) == 2:  # el veredicto del examen final, abajo a la derecha del panel
+            ax.text(
+                0.97,
+                0.06,
+                "examen: la evolución hace\n"
+                + more_errors(runs["backprop"].test_acc, runs["evolution"].test_acc),
+                transform=ax.transAxes,
+                ha="right",
+                va="bottom",
+                color=theme.INK_SOFT,
+                fontsize=8.5,
+                linespacing=1.4,
+                # Fondo de papel: que la cuadrícula no le pase por encima al texto.
+                bbox={"facecolor": theme.PAPER, "edgecolor": "none", "pad": 1.5},
+            )
+        _separate_end_labels(ax)
+
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, facecolor=theme.PAPER)
     plt.close(fig)
