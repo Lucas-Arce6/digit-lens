@@ -175,3 +175,19 @@ def test_population_that_does_not_fit_the_gpu_is_refused():
     assert Config.with_overrides(["race_sizes=1024", "population=100"]).race_hidden_sizes() == (
         1024,
     )
+
+
+def test_stage4_defaults():
+    cfg = Config()
+    assert cfg.center_drawing is True
+    assert cfg.pen_ratio == 0.15
+
+
+def test_center_drawing_can_be_turned_off():
+    assert Config.with_overrides(["center_drawing=no"]).center_drawing is False
+
+
+@pytest.mark.parametrize("raw", ["0.01", "0.6", "-0.1"])
+def test_rejects_pen_ratio_out_of_range(raw):
+    with pytest.raises(ValueError, match="pen_ratio"):
+        Config.with_overrides([f"pen_ratio={raw}"])

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>digit-lens</title>
+  <meta name="description" content="Dibujá un número y mirá cómo lo ve una red neuronal convolucional.">
+  <link rel="preload" href="fonts/recursive-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- La hoja de cuaderno. Los textos con data-i18n los pone app.js en el idioma elegido. -->
+  <div class="sheet">
+    <header class="masthead">
+      <p class="wordmark">digit-lens</p>
+      <div class="lang" role="group" data-i18n-aria="langGroup" aria-label="Idioma">
+        <button type="button" data-lang="es" aria-pressed="true">ES</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <h1 data-i18n="title">Dibujá un número y mirá cómo lo ve la red</h1>
+      <p class="lead" data-i18n="lead">Una red neuronal convolucional adivina mientras dibujás. No hace falta apretar nada.</p>
+    </header>
+
+    <main>
+      <section class="bench">
+        <figure class="panel panel-draw">
+          <figcaption data-i18n="drawCaption">Tu dibujo</figcaption>
+          <div class="pad" id="pad-box">
+            <canvas id="pad" role="img" data-i18n-aria="padAria" aria-label="Lienzo para dibujar un número"></canvas>
+            <p class="pad-hint" id="pad-hint" data-i18n="padHint">Dibujá acá un número del 0 al 9</p>
+          </div>
+          <div class="tools">
+            <button type="button" id="undo" data-i18n="undo" disabled>Deshacer trazo</button>
+            <button type="button" id="clear" data-i18n="clear" disabled>Borrar</button>
+          </div>
+        </figure>
+
+        <figure class="panel panel-seen">
+          <figcaption data-i18n="seenCaption">Lo que ve la red</figcaption>
+          <canvas id="seen" class="seen" role="img" data-i18n-aria="seenAria" aria-label="La imagen de 28 por 28 cuadraditos que recibe la red"></canvas>
+          <p class="note" id="seen-note" data-i18n="seenNote">28 × 28 cuadraditos: tu número recortado, achicado y centrado como los de MNIST, con los que aprendió.</p>
+          <p class="note note-warn" id="raw-note" data-i18n="rawNote" hidden>El preparado del dibujo está apagado (center_drawing=no): la red ve el lienzo entero, achicado tal cual.</p>
+        </figure>
+
+        <section class="panel panel-answer" aria-labelledby="answer-title">
+          <h2 id="answer-title" class="caption" data-i18n="answerCaption">Qué número cree que es</h2>
+          <div class="verdict">
+            <span class="verdict-digit" id="verdict-digit" aria-hidden="true"></span>
+            <p class="verdict-text" id="verdict-text"></p>
+          </div>
+          <ol class="bars" id="bars" data-i18n-aria="barsAria" aria-label="Confianza para cada número"></ol>
+          <p class="note" data-i18n="barsNote">Cada cuadradito de una barra es un 10%.</p>
+        </section>
+      </section>
+
+      <section class="inside" aria-labelledby="inside-title">
+        <h2 id="inside-title" data-i18n="insideTitle">Por dentro: las lupitas</h2>
+        <p class="inside-lead" data-i18n="insideLead">Entre la grilla y la respuesta, la red pasa tu número por dos capas de lupitas. Cada lupita busca un rasgo y se enciende (más tinta) donde lo encuentra.</p>
+
+        <div class="layer">
+          <h3 id="layer-1-title"></h3>
+          <p class="note" data-i18n="layer1Note">Arriba de cada mapa, lo que busca su lupita: azul, quiere tinta; naranja, quiere fondo.</p>
+          <div class="tiles" id="layer-1"></div>
+        </div>
+
+        <div class="layer">
+          <h3 id="layer-2-title"></h3>
+          <p class="note" data-i18n="layer2Note">Miran los mapas de la primera capa, achicados a 14 × 14, y combinan rasgos: una curva arriba, una raya al costado.</p>
+          <div class="tiles" id="layer-2"></div>
+        </div>
+
+        <p class="inside-end" data-i18n="insideEnd">La última capa junta todos estos mapas y reparte la confianza entre los 10 números.</p>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <p id="about"></p>
+      <p><a href="/docs" data-i18n="apiLink">La API, documentada por FastAPI</a></p>
+    </footer>
+  </div>
+  <p class="sr-only" id="announce" aria-live="polite"></p>
+</body>
+</html>

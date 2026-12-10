@@ -92,3 +92,12 @@ def test_augment_explains_the_training_curve(fake_mnist, monkeypatch):
     subtitles.clear()
     train.main(QUICK, data=fake_mnist)
     assert all(s == "" for s in subtitles)
+
+
+def test_train_saves_where_out_says(fake_mnist):
+    # La red de la app se entrena con --out models/cnn.pt: viaja con el proyecto.
+    train.main([*QUICK, "--set", "model=cnn", "--out", "modelos/red.pt"], data=fake_mnist)
+    saved = torch.load(Path("modelos/red.pt"), weights_only=True)
+    assert saved["config"]["model"] == "cnn"
+    assert 0.0 <= saved["shifted_acc"] <= 1.0  # la app muestra los dos exámenes
+    assert not Path("checkpoints/p02/cnn.pt").exists()

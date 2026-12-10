@@ -6,6 +6,7 @@ como en el Proyecto 1:
     python proyectos/p02_numeros/gpu_check.py --set bench_size=8192 --set device=cpu
     python proyectos/p02_numeros/train.py --set model=cnn --set use_amp=no
     python proyectos/p02_numeros/evolve.py --set race_sizes=8,128 --set race_seconds=10
+    python proyectos/p02_numeros/serve.py --set center_drawing=no
 """
 
 from dataclasses import dataclass, fields, replace
@@ -21,6 +22,7 @@ MAX_BENCH_SIZE = 16384  # 3 planillas de 16384² números = 3,2 GB; la CPU ya ta
 # ~2,2 GB en el momento de más memoria (medido) (padres, madres e hijos a la vez). El doble ya no entra
 # holgado en los 6 GB de la RTX 2060.
 MAX_POPULATION_NEURONS = 200 * 512
+PEN_RATIO_RANGE = (0.02, 0.5)  # más fino, el trazo desaparece al achicarlo; más grueso, un borrón
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,14 @@ class Config:
     race_seconds: float = 20.0  # segundos de GPU para cada forma de aprender, en cada tamaño
     check_every: float = 1.0  # cada cuántos segundos de carrera se toma el simulacro
     race_sizes: str = "8,32,128,512"  # neuronas de las redes que corren, separadas por coma
+
+    # --- Etapa 4: la app ---
+    # Preparar el dibujo como los de MNIST: recortarlo, achicarlo a 20×20 y centrarlo en 28×28
+    # por su centro de peso. Apagado, la red ve el lienzo entero achicado tal cual.
+    center_drawing: bool = True
+    # Grosor del trazo con que se redibuja el número, contra su lado más largo. En los "1" de
+    # MNIST la tinta equivale a un trazo de 0,15 del alto (medido con la cantidad de tinta).
+    pen_ratio: float = 0.15
 
     def __post_init__(self) -> None:
         if self.device not in DEVICES:
@@ -109,6 +119,12 @@ class Config:
                 f'"max_rotation" va de 0 a {MAX_ROTATION:.0f} grados, y llegó {self.max_rotation}'
             )
         self._check_evolution()
+        low, high = PEN_RATIO_RANGE
+        if not low <= self.pen_ratio <= high:
+            raise ValueError(
+                f'"pen_ratio" va de {low} (trazo finito) a {high} (trazo muy grueso), y llegó '
+                f"{self.pen_ratio}"
+            )
 
     def _check_evolution(self) -> None:
         """Las perillas de la etapa 3."""

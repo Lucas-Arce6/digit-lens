@@ -10,6 +10,12 @@ Correr desde la carpeta neural_networks, con el .venv activado:
     python proyectos/p02_numeros/train.py --set model=cnn          # la convolucional
     python proyectos/p02_numeros/train.py --set lr=0.1             # tocar una perilla
 
+La red de la app (etapa 4) sale de la receta medida en la etapa 2 y se guarda con el proyecto:
+
+    python proyectos/p02_numeros/train.py --set model=cnn --set conv1_channels=16
+        --set conv2_channels=32 --set augment=sí --set lr=0.003 --set epochs=20
+        --out proyectos/p02_numeros/models/cnn.pt
+
 La primera vez baja MNIST (unos 11 MB) a `data/mnist/`.
 """
 
@@ -122,6 +128,13 @@ def main(argv: list[str] | None = None, data: Mnist | None = None) -> TrainResul
         metavar="perilla=valor",
         help="cambiar una perilla de Config, por ejemplo --set model=cnn",
     )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        metavar="RUTA",
+        help="dónde guardar la red (si no, checkpoints/p02/<red>.pt)",
+    )
     args = parser.parse_args(argv)
     try:
         cfg = Config.with_overrides(args.set)
@@ -164,10 +177,15 @@ def main(argv: list[str] | None = None, data: Mnist | None = None) -> TrainResul
     )
     if cfg.model == "mlp":
         save_neurons_gallery(result.model.hidden.weight, run / "neuronas.png")
-    CHECKPOINTS.mkdir(parents=True, exist_ok=True)
-    ckpt = CHECKPOINTS / f"{cfg.model}.pt"
+    ckpt = args.out if args.out is not None else CHECKPOINTS / f"{cfg.model}.pt"
+    ckpt.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
-        {"state_dict": snapshot(result.model), "config": asdict(cfg), "test_acc": result.test_acc},
+        {
+            "state_dict": snapshot(result.model),
+            "config": asdict(cfg),
+            "test_acc": result.test_acc,
+            "shifted_acc": result.shifted_acc,
+        },
         ckpt,
     )
     print_summary(cfg, result, data, run, ckpt)

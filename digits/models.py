@@ -49,9 +49,19 @@ class CNN(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """[N, 1, 28, 28] → [N, 10]."""
-        x = self.pool(torch.relu(self.conv1(x)))  # 28×28 → 14×14, un mapa por lupita
-        x = self.pool(torch.relu(self.conv2(x)))  # 14×14 → 7×7
-        return self.out(x.flatten(1))
+        return self.forward_maps(x)[0]
+
+    def forward_maps(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Lo mismo que `forward`, pero también devuelve dónde se encendió cada lupita.
+
+        Devuelve los puntajes [N, 10] y los mapas de las dos capas: [N, c1, 28, 28] y
+        [N, c2, 14, 14]. Cada mapa es la imagen vista por una lupita: claro donde encontró su
+        rasgo, 0 donde no. Es lo que muestra la app en "lo que ve la red".
+        """
+        first = torch.relu(self.conv1(x))  # un mapa de 28×28 por lupita
+        second = torch.relu(self.conv2(self.pool(first)))  # achicada a 14×14 y otra pasada
+        logits = self.out(self.pool(second).flatten(1))  # 7×7 por lupita → la capa que decide
+        return logits, first, second
 
 
 def build_model(cfg: Config) -> nn.Module:
