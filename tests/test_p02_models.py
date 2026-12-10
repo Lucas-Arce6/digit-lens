@@ -29,3 +29,16 @@ def test_build_model_picks_by_name():
     cnn = build_model(Config(model="cnn", conv1_channels=4, conv2_channels=6))
     assert isinstance(cnn, CNN)
     assert cnn.conv2.out_channels == 6
+
+
+def test_forward_maps_matches_forward():
+    # La app muestra lo que encendió cada capa de lupitas: tiene que ser la misma cuenta que
+    # usa la red para decidir, no otra parecida.
+    torch.manual_seed(0)
+    model = CNN(conv1_channels=4, conv2_channels=6).eval()
+    x = torch.rand(3, 1, 28, 28)
+    logits, first, second = model.forward_maps(x)
+    assert torch.equal(logits, model(x))
+    assert first.shape == (3, 4, 28, 28)  # un mapa por lupita, del tamaño de la imagen
+    assert second.shape == (3, 6, 14, 14)  # la segunda capa mira la imagen ya achicada
+    assert (first >= 0).all() and (second >= 0).all()  # después del ReLU: nada negativo

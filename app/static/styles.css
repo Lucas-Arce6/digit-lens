@@ -1,0 +1,475 @@
+/* digit-lens: una hoja de cuaderno cuadriculado.
+   Papel claro, cuadrícula celeste, tinta azul de birome como único acento. Una sola familia
+   (Recursive, OFL): lineal para la interfaz y "casual" (como escrita con fibra) para lo que va
+   escrito a mano en el cuaderno: el título y los números. Colores de digits/theme.py, validados
+   con el script de dataviz. */
+
+@font-face {
+  font-family: "Recursive";
+  src: url("fonts/recursive-latin.woff2") format("woff2");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --sq: 20px; /* un cuadradito del cuaderno (5 mm en pantalla, más o menos) */
+  --paper: #f7f5ef;
+  --grid: #d6e4ef;
+  --grid-strong: #bcd0e0;
+  --ink: #1d2733;
+  --ink-soft: #5b6675;
+  --accent: #2350c4; /* birome azul: el trazo, el número elegido y su barra */
+  --pencil: #7a8595; /* lápiz: las otras barras */
+  --negative: #c8661a; /* naranja: solo para "acá quiero fondo" en las lupitas */
+  --hover: #eaf0f6;
+  --grid-lines:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  --box: calc(var(--sq) * 14); /* el lienzo y la grilla de la red: 14 cuadraditos = 280 px */
+  --tile: 84px; /* el mapa de una lupita de la primera capa: 3 px por cuadradito */
+  --casual: "CASL" 1;
+  --linear: "CASL" 0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color: var(--ink);
+  background: var(--paper);
+  font-family: "Recursive", system-ui, sans-serif;
+  font-variation-settings: var(--linear);
+  font-size: 100%;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: var(--grid-lines);
+  background-size: var(--sq) var(--sq);
+  /* app.js corre la cuadrícula de la página para que coincida con la del lienzo */
+  background-position: var(--grid-x, 0) var(--grid-y, 0);
+}
+
+.sheet {
+  max-width: calc(var(--sq) * 56);
+  margin: 0 auto;
+  padding: calc(var(--sq) * 2) calc(var(--sq) * 2) calc(var(--sq) * 3);
+}
+
+/* --- Encabezado --- */
+.masthead {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--sq);
+  margin-bottom: calc(var(--sq) * 2);
+}
+
+.wordmark {
+  margin: 0;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+h1 {
+  grid-column: 1 / -1;
+  margin: var(--sq) 0 0;
+  max-width: 24ch;
+  font-size: 2.25rem;
+  line-height: 1.15;
+  font-weight: 700;
+  font-variation-settings: var(--casual);
+  letter-spacing: -0.01em;
+}
+
+.lead {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  max-width: 60ch;
+  font-size: 1.125rem;
+  color: var(--ink-soft);
+}
+
+.lang {
+  display: inline-flex;
+}
+
+.lang button {
+  min-width: 44px;
+  border-radius: 0;
+}
+
+.lang button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.lang button:last-child {
+  margin-left: -1.5px;
+  border-radius: 0 3px 3px 0;
+}
+
+.lang button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+/* --- Botones: etiquetas dibujadas con lápiz --- */
+button {
+  height: 32px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--hover);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+/* --- La mesa: dibujo, lo que ve la red y la respuesta --- */
+.bench {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--sq) * 2);
+}
+
+.panel {
+  width: var(--box);
+  max-width: 100%;
+  margin: 0;
+}
+
+figcaption,
+.caption {
+  display: flex;
+  align-items: flex-end;
+  height: calc(var(--sq) * 2);
+  margin: 0;
+  padding-bottom: 6px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.pad {
+  position: relative;
+  width: var(--box);
+  max-width: 100%;
+  aspect-ratio: 1;
+  border: 1.5px solid var(--ink-soft);
+  background-color: var(--paper);
+  background-image: var(--grid-lines);
+  background-size: var(--sq) var(--sq);
+  background-position: -1px -1px;
+}
+
+#pad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* que el dedo dibuje en vez de mover la página */
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pad-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--sq);
+  text-align: center;
+  font-size: 1.125rem;
+  font-variation-settings: var(--casual);
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.pad-hint[hidden] {
+  display: none;
+}
+
+.tools {
+  display: flex;
+  gap: 12px;
+  height: calc(var(--sq) * 2);
+  align-items: flex-end;
+}
+
+.seen {
+  display: block;
+  width: var(--box);
+  max-width: 100%;
+  aspect-ratio: 1;
+  border: 1.5px solid var(--ink-soft);
+  background: var(--paper);
+}
+
+.note {
+  margin: 10px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.note-warn {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* La respuesta: el número escrito grande y un gráfico de barras hecho con regla, donde cada
+   cuadradito vale un 10%. */
+.verdict {
+  display: grid;
+  grid-template-columns: calc(var(--sq) * 3) 1fr;
+  align-items: center;
+  column-gap: 12px;
+  height: calc(var(--sq) * 4);
+}
+
+.verdict-digit {
+  font-size: 4.5rem;
+  line-height: 1;
+  font-weight: 700;
+  font-variation-settings: var(--casual);
+  color: var(--accent);
+  text-align: center;
+}
+
+.verdict-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: var(--sq) calc(var(--sq) * 10) calc(var(--sq) * 3);
+  align-items: center;
+  height: var(--sq);
+}
+
+.bar-label {
+  font-variation-settings: var(--casual);
+  font-weight: 650;
+  font-size: 0.9375rem;
+  line-height: 1;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.bar-track {
+  position: relative;
+  height: 100%;
+  border-left: 1.5px solid var(--ink-soft); /* el eje, trazado con regla */
+  background-image: linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px);
+  background-size: var(--sq) 100%;
+  background-position: -1px 0;
+}
+
+.bar {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: 0;
+  background: var(--pencil);
+  transition: width 120ms ease-out;
+}
+
+.bar-value {
+  padding-left: 8px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.bars li.chosen .bar {
+  background: var(--accent);
+}
+
+.bars li.chosen .bar-label,
+.bars li.chosen .bar-value {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* --- Por dentro: las lupitas --- */
+.inside {
+  margin-top: calc(var(--sq) * 4);
+  max-width: calc(var(--sq) * 48);
+}
+
+.inside h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  font-variation-settings: var(--casual);
+}
+
+.inside-lead {
+  margin: 10px 0 0;
+  max-width: 62ch;
+}
+
+.layer {
+  margin-top: calc(var(--sq) * 2);
+}
+
+.layer h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.layer .note {
+  margin-top: 4px;
+  max-width: 62ch;
+}
+
+/* Las dos capas en la misma grilla de 8 columnas: 16 lupitas en 2 filas, 32 en 4. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(8, var(--tile));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.tile canvas {
+  display: block;
+  border: 1px solid var(--grid-strong);
+  background: var(--paper);
+  image-rendering: pixelated;
+}
+
+.tile .kernel {
+  width: 30px;
+  height: 30px;
+}
+
+.tile .map-28 {
+  width: var(--tile);
+  height: var(--tile);
+}
+
+.tile .map-14 {
+  width: calc(var(--tile) * 2 / 3);
+  height: calc(var(--tile) * 2 / 3);
+}
+
+.inside-end {
+  margin: calc(var(--sq) * 2) 0 0;
+  max-width: 62ch;
+}
+
+.colophon {
+  margin-top: calc(var(--sq) * 4);
+  padding-top: var(--sq);
+  border-top: 1.5px solid var(--ink-soft);
+  max-width: calc(var(--sq) * 48);
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.colophon p {
+  margin: 0 0 6px;
+  max-width: 72ch;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 880px) {
+  .tiles {
+    grid-template-columns: repeat(4, var(--tile));
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --tile: 68px;
+  }
+
+  /* En el celular, el lienzo y la grilla de la red ocupan 16 cuadraditos: más lugar para el dedo */
+  .panel,
+  .pad,
+  .seen {
+    width: min(100%, calc(var(--sq) * 16));
+  }
+
+  .sheet {
+    padding: var(--sq);
+  }
+
+  h1 {
+    font-size: 1.875rem;
+  }
+
+  .lead {
+    font-size: 1rem;
+  }
+
+  .tiles {
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}
