@@ -100,6 +100,36 @@ def evaluate(
     return loss_sum / len(split), correct / len(split), torch.cat(predictions)
 
 
+def correction_step(
+    model: nn.Module,
+    x: torch.Tensor,
+    y: torch.Tensor,
+    optimizer: torch.optim.Optimizer,
+    scaler: torch.amp.GradScaler,
+    device: torch.device,
+    use_amp: bool,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Una corrección con una tanda: adivinar, medir el error y ajustar todos los pesos.
+
+    Devuelve el error de la tanda y los puntajes que dio la red (para contar aciertos). La usan
+    el entrenamiento por épocas (etapa 2) y la carrera contra la evolución (etapa 3).
+    """
+    # 1. Adivinar.
+    with _autocast(device, use_amp):
+        logits = model(x)
+        # 2. Corregir: cross entropy, el error de "estar seguro de la respuesta equivocada".
+        loss = F.cross_entropy(logits, y)
+
+    # 3. Ajustar. backward() calcula hacia dónde moverse cada peso (backprop) y step() los
+    # mueve un paso de tamaño `lr`. El scaler agranda el error antes del backward para que
+    # en fp16 los números chiquitos no se redondeen a cero, y lo achica antes del paso.
+    optimizer.zero_grad(set_to_none=True)  # borrar las correcciones de la tanda anterior
+    scaler.scale(loss).backward()
+    scaler.step(optimizer)
+    scaler.update()
+    return loss, logits
+
+
 def train_one_epoch(
     model: nn.Module,
     split: Split,
@@ -125,21 +155,7 @@ def train_one_epoch(
         y = split.labels[idx].to(device)
         if cfg.augment:  # practicar con el papel un poco movido
             x = random_moves(x, cfg.max_shift, cfg.max_rotation, generator)
-
-        # 1. Adivinar.
-        with _autocast(device, use_amp):
-            logits = model(x)
-            # 2. Corregir: cross entropy, el error de "estar seguro de la respuesta equivocada".
-            loss = F.cross_entropy(logits, y)
-
-        # 3. Ajustar. backward() calcula hacia dónde moverse cada peso (backprop) y step() los
-        # mueve un paso de tamaño `lr`. El scaler agranda el error antes del backward para que
-        # en fp16 los números chiquitos no se redondeen a cero, y lo achica antes del paso.
-        optimizer.zero_grad(set_to_none=True)  # borrar las correcciones de la tanda anterior
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
-        scaler.update()
-
+        loss, logits = correction_step(model, x, y, optimizer, scaler, device, use_amp)
         loss_sum += loss.detach().float() * len(y)
         correct += (logits.argmax(dim=1) == y).sum()
     return loss_sum.item() / len(split), correct.item() / len(split)

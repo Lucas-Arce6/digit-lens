@@ -5,6 +5,7 @@ como en el Proyecto 1:
 
     python proyectos/p02_numeros/gpu_check.py --set bench_size=8192 --set device=cpu
     python proyectos/p02_numeros/train.py --set model=cnn --set use_amp=no
+    python proyectos/p02_numeros/evolve.py --set race_sizes=8,128 --set race_seconds=10
 """
 
 from dataclasses import dataclass, fields, replace
@@ -16,6 +17,10 @@ FALSE_WORDS = ("false", "no", "0")
 MAX_SHIFT = 6  # MNIST deja ~4 píxeles de margen: corrido más de 6, el número se sale de la imagen
 MAX_ROTATION = 45.0
 MAX_BENCH_SIZE = 16384  # 3 planillas de 16384² números = 3,2 GB; la CPU ya tarda ~30 s por cuenta
+# Redes × neuronas que entran en la GPU durante la evolución: 200 redes de 512 neuronas usan
+# ~2,2 GB en el momento de más memoria (medido) (padres, madres e hijos a la vez). El doble ya no entra
+# holgado en los 6 GB de la RTX 2060.
+MAX_POPULATION_NEURONS = 200 * 512
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,21 @@ class Config:
     val_size: int = 5000  # dibujos apartados para elegir la mejor época (la "pista que no vio")
     train_limit: int = 0  # entrenar con solo estos dibujos (0 = todos): para ver el sobreajuste
     test_shift: int = 3  # el examen corrido: cada dibujo de test, corrido estos píxeles
+
+    # --- Etapa 3: evolución contra corregir errores ---
+    # La evolución es la del Proyecto 1 (élite, torneo, cruce y mutación) con redes simples en
+    # vez de autos. Ver evolution.py y race.py.
+    population: int = 200  # cuántas redes por generación (como los 200 autos)
+    elite: int = 10  # las mejores pasan intactas a la generación siguiente (0 = ninguna)
+    tournament_size: int = 3  # cuántas redes se sortean en cada torneo; la de menos error es madre
+    mutation_rate: float = 0.1  # qué parte de los números de cada hija muta (0.1 = 1 de cada 10)
+    # Cuánto cambia cada número que muta. En los autos era 0.3; acá cada neurona escucha 784
+    # píxeles (en los autos, 6 sensores), sus pesos nacen ~30 veces más chicos y 0.3 los rompe.
+    mutation_strength: float = 0.01
+    fitness_size: int = 1000  # con cuántos dibujos se califica a cada red en cada generación
+    race_seconds: float = 20.0  # segundos de GPU para cada forma de aprender, en cada tamaño
+    check_every: float = 1.0  # cada cuántos segundos de carrera se toma el simulacro
+    race_sizes: str = "8,32,128,512"  # neuronas de las redes que corren, separadas por coma
 
     def __post_init__(self) -> None:
         if self.device not in DEVICES:
@@ -88,6 +108,53 @@ class Config:
             raise ValueError(
                 f'"max_rotation" va de 0 a {MAX_ROTATION:.0f} grados, y llegó {self.max_rotation}'
             )
+        self._check_evolution()
+
+    def _check_evolution(self) -> None:
+        """Las perillas de la etapa 3."""
+        if self.population < 2:
+            raise ValueError(
+                f'"population" tiene que ser 2 o más (con una sola red no hay a quién cruzar), '
+                f"y llegó {self.population}"
+            )
+        if not 0 <= self.elite < self.population:
+            raise ValueError(
+                f'"elite" va de 0 a menos que "population" ({self.population}): si pasan todas '
+                f"intactas no nace ninguna hija y nada cambia nunca. Llegó {self.elite}"
+            )
+        for name in ("tournament_size", "fitness_size"):
+            if getattr(self, name) < 1:
+                raise ValueError(f'"{name}" tiene que ser 1 o más, y llegó {getattr(self, name)}')
+        if not 0 <= self.mutation_rate <= 1:
+            raise ValueError(
+                f'"mutation_rate" va de 0 (nada muta) a 1 (todo muta), y llegó {self.mutation_rate}'
+            )
+        if self.mutation_strength < 0:
+            raise ValueError(
+                f'"mutation_strength" no puede ser negativo, y llegó {self.mutation_strength}'
+            )
+        for name in ("race_seconds", "check_every"):
+            if getattr(self, name) <= 0:
+                raise ValueError(
+                    f'"{name}" tiene que ser mayor que 0 segundos, y llegó {getattr(self, name)}'
+                )
+        largest = max(self.race_hidden_sizes())
+        if self.population * largest > MAX_POPULATION_NEURONS:
+            raise ValueError(
+                f"{self.population} redes de {largest} neuronas no entran en la memoria de la "
+                f'GPU (6 GB). Achicá "race_sizes" o "population": redes × neuronas, como '
+                f"mucho {MAX_POPULATION_NEURONS} (200 redes de 512)"
+            )
+
+    def race_hidden_sizes(self) -> tuple[int, ...]:
+        """`race_sizes` ("8,32,128,512") como números: (8, 32, 128, 512)."""
+        parts = [part.strip() for part in self.race_sizes.split(",")]
+        if not all(part.isdigit() and int(part) > 0 for part in parts):
+            raise ValueError(
+                f'"race_sizes" son neuronas separadas por coma, por ejemplo 8,32,128, y llegó '
+                f'"{self.race_sizes}"'
+            )
+        return tuple(int(part) for part in parts)
 
     @classmethod
     def with_overrides(cls, pairs: list[str], base: "Config | None" = None) -> "Config":

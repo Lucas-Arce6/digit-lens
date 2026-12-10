@@ -118,3 +118,60 @@ def test_rejects_invalid_stage2_values(pair, named):
         Config.with_overrides([pair])
     assert named in str(error.value)
     assert "no existe" not in str(error.value)  # la perilla existe: falla por el valor
+
+
+# --- Etapa 3: las perillas de la evolución y de la carrera ---
+
+
+def test_stage3_defaults():
+    cfg = Config()
+    assert cfg.population == 200  # como los 200 autos
+    assert cfg.elite == 10
+    assert cfg.tournament_size == 3
+    assert cfg.mutation_rate == 0.1
+    assert cfg.mutation_strength == 0.01  # 30 veces menos que en los autos (ver config.py)
+    assert cfg.fitness_size == 1000
+    assert cfg.race_seconds == 20.0
+    assert cfg.check_every == 1.0
+    assert cfg.race_sizes == "8,32,128,512"
+    assert cfg.race_hidden_sizes() == (8, 32, 128, 512)
+
+
+def test_race_sizes_accepts_spaces():
+    cfg = Config.with_overrides(["race_sizes= 16, 64 "])
+    assert cfg.race_hidden_sizes() == (16, 64)
+
+
+@pytest.mark.parametrize(
+    "pair, named",
+    [
+        ("population=1", "population"),  # con una sola red no hay a quién cruzar
+        ("elite=200", "population"),  # si pasan todos intactos, no nace ningún hijo
+        ("elite=-1", "elite"),
+        ("tournament_size=0", "tournament_size"),
+        ("mutation_rate=1.5", "mutation_rate"),
+        ("mutation_rate=-0.1", "mutation_rate"),
+        ("mutation_strength=-1", "mutation_strength"),
+        ("fitness_size=0", "fitness_size"),
+        ("race_seconds=0", "race_seconds"),
+        ("check_every=0", "check_every"),
+        ("race_sizes=", "race_sizes"),
+        ("race_sizes=8,muchas", "race_sizes"),
+        ("race_sizes=8,0", "race_sizes"),
+    ],
+)
+def test_rejects_invalid_stage3_values(pair, named):
+    with pytest.raises(ValueError) as error:
+        Config.with_overrides([pair])
+    assert named in str(error.value)
+
+
+def test_population_that_does_not_fit_the_gpu_is_refused():
+    # 200 redes de 1024 neuronas no entran en los 6 GB: mejor frenar antes que a mitad de carrera.
+    with pytest.raises(ValueError, match="memoria") as error:
+        Config.with_overrides(["race_sizes=8,1024"])
+    assert "population" in str(error.value)
+    # Con menos redes, la misma red grande sí entra.
+    assert Config.with_overrides(["race_sizes=1024", "population=100"]).race_hidden_sizes() == (
+        1024,
+    )

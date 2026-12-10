@@ -20,3 +20,8 @@ CONTEXT = "#7a8595"  # gris: lo demás
 # normal: todo pasa).
 POSITIVE = ACCENT
 NEGATIVE = "#c8661a"  # naranja
+
+# La carrera de la etapa 3: corregir errores en el acento y la evolución en naranja (el mismo
+# par validado de arriba: contraste, daltonismo y visión normal pasan sobre PAPER).
+BACKPROP = ACCENT
+EVOLUTION = NEGATIVE
