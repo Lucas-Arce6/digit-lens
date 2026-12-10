@@ -30,15 +30,9 @@ from digits.config import Config
 from digits.data import DATA_DIR, Mnist, load_mnist
 from digits.device import pick_device
 from digits.models import build_model, count_parameters
-from digits.report import (
-    decimal,
-    percent,
-    save_mistakes_gallery,
-    save_neurons_gallery,
-    save_training_chart,
-    thousands,
-)
-from digits.training import EpochStats, TrainResult, fit, snapshot
+from digits.report import save_mistakes_gallery, save_neurons_gallery, save_training_chart
+from digits.text import decimal, percent, thousands
+from digits.training import EpochStats, TrainResult, accuracy_by_digit, fit, snapshot
 
 RUNS = Path("runs/p02")
 CHECKPOINTS = Path("checkpoints/p02")
@@ -185,6 +179,8 @@ def main(argv: list[str] | None = None, data: Mnist | None = None) -> TrainResul
             "config": asdict(cfg),
             "test_acc": result.test_acc,
             "shifted_acc": result.shifted_acc,
+            # El acierto de cada número en el examen (etapa 5: tu letra contra MNIST, por número).
+            "test_acc_by_digit": accuracy_by_digit(result.test_predictions, data.test.labels),
         },
         ckpt,
     )

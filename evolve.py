@@ -26,14 +26,8 @@ from digits.config import Config
 from digits.data import DATA_DIR, load_mnist
 from digits.device import pick_device
 from digits.race import RUNNERS, RunResult, run_race, warm_up
-from digits.report import (
-    METHOD_NAMES,
-    decimal,
-    more_errors,
-    percent,
-    save_evolution_chart,
-    thousands,
-)
+from digits.report import METHOD_NAMES, more_errors, save_evolution_chart
+from digits.text import decimal, percent, thousands
 
 RUNS = Path("runs/p02/evolucion")
 COLUMNS = (

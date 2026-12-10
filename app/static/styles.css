@@ -50,6 +50,7 @@ html {
 
 body {
   margin: 0;
+  min-height: 100vh; /* la hoja cuadriculada llega hasta abajo aunque la pestaña sea corta */
   background-color: var(--paper);
   background-image: var(--grid-lines);
   background-size: var(--sq) var(--sq);
@@ -471,5 +472,571 @@ figcaption,
 @media (prefers-reduced-motion: reduce) {
   .bar {
     transition: none;
+  }
+}
+
+/* =============================================================================================
+   Etapa 5: las pestañas, confirmar o corregir, el examen y "tu letra".
+   ============================================================================================= */
+
+[hidden] {
+  display: none !important;
+}
+
+/* --- Botón principal: el único relleno de tinta. Y un link que se ve como botón. --- */
+button.ink,
+.button.ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+button.ink:hover:not(:disabled) {
+  background: #2c3a4b;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 3px;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: calc(var(--sq) * 1.5);
+}
+
+/* --- Las pestañas: separadores de cuaderno que asoman sobre una línea --- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 calc(var(--sq) * 2);
+  border-bottom: 1.5px solid var(--ink-soft);
+}
+
+.tabs a {
+  position: relative;
+  top: 1.5px; /* la pestaña elegida tapa la línea de abajo */
+  display: block;
+  padding: 6px 16px 5px;
+  border: 1.5px solid transparent;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  color: var(--ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.tabs a[aria-current="page"] {
+  border-color: var(--ink-soft);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* --- ¿Acertó? --- */
+.confirm {
+  margin-top: var(--sq);
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--grid-strong);
+}
+
+.confirm-ask,
+.confirm-or {
+  margin: 0 0 6px;
+  font-weight: 650;
+}
+
+.confirm-or {
+  margin-top: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+/* Las teclas del 0 al 9: una fila de cuadraditos, 28 px cada uno (10 entran justo en el panel). */
+.digit-keys {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  max-width: var(--box);
+}
+
+.digit-keys button {
+  height: 28px;
+  padding: 0;
+  border-radius: 0;
+  margin-left: -1.5px;
+  font-variation-settings: var(--casual);
+  font-weight: 650;
+}
+
+.digit-keys button:first-child {
+  margin-left: 0;
+  border-radius: 3px 0 0 3px;
+}
+
+.digit-keys button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.save-status {
+  color: var(--ink);
+}
+
+/* --- El turno del examen --- */
+.exam-digit {
+  margin: 0;
+  height: calc(var(--sq) * 6);
+  font-size: 7.5rem;
+  line-height: calc(var(--sq) * 6);
+  font-weight: 700;
+  font-variation-settings: var(--casual);
+  color: var(--ink);
+}
+
+.exam-count {
+  margin: 0 0 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+/* La grilla del avance: un cuadradito por dibujo, como los de la hoja. Rayado en lápiz los
+   hechos; con birome el que toca. No dice si acertó: eso recién al final. */
+.exam-progress {
+  display: grid;
+  grid-template-columns: repeat(10, var(--sq));
+  margin: 0 0 var(--sq);
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--grid-strong);
+  border-left: 1px solid var(--grid-strong);
+  width: fit-content;
+}
+
+.exam-progress li {
+  width: var(--sq);
+  height: var(--sq);
+  border-right: 1px solid var(--grid-strong);
+  border-bottom: 1px solid var(--grid-strong);
+}
+
+.exam-progress li.drawn {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--pencil) 0 1.5px,
+    transparent 1.5px 4px
+  );
+}
+
+.exam-progress li.now {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.exam-next {
+  min-width: calc(var(--sq) * 9);
+}
+
+/* --- La hoja del examen: la explicación y, al final, la corrección --- */
+.exam-sheet {
+  max-width: calc(var(--sq) * 36);
+}
+
+.exam-sheet h2,
+.report h2 {
+  margin: 0 0 12px;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  font-variation-settings: var(--casual);
+}
+
+.exam-sheet p {
+  max-width: 62ch;
+}
+
+.exam-done-note {
+  margin-bottom: var(--sq);
+}
+
+/* La corrección: cada turno en su casillero, en el orden en que se dibujó. Los bien, en birome
+   azul; los mal, en naranja y con el círculo de la maestra, y lo que leyó la red arriba. */
+.correction {
+  --cell: calc(var(--sq) * 2);
+  display: grid;
+  grid-template-columns: repeat(10, var(--cell));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: fit-content;
+  border-top: 1px solid var(--grid-strong);
+  border-left: 1px solid var(--grid-strong);
+}
+
+.correction li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--cell);
+  border-right: 1px solid var(--grid-strong);
+  border-bottom: 1px solid var(--grid-strong);
+  font-size: 1.375rem;
+  line-height: 1;
+  font-weight: 650;
+  font-variation-settings: var(--casual);
+  color: var(--accent);
+}
+
+.correction li.miss {
+  color: var(--negative);
+}
+
+.correction li.miss::before {
+  content: "";
+  position: absolute;
+  inset: 5px 7px;
+  border: 1.5px solid var(--negative);
+  border-radius: 50%;
+  transform: rotate(-12deg);
+}
+
+.correction .said {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+/* --- Tu letra: el boletín --- */
+.report {
+  max-width: calc(var(--sq) * 52);
+}
+
+.report p {
+  max-width: 70ch;
+}
+
+.report-lead {
+  margin: 0 0 6px;
+  max-width: 34ch;
+  font-size: 1.5rem;
+  line-height: 1.35;
+  font-weight: 600;
+  font-variation-settings: var(--casual);
+}
+
+.report-block {
+  margin-top: calc(var(--sq) * 2);
+}
+
+/* En pantalla ancha, número por número y lo que confunde van lado a lado, como dos páginas. */
+.report-pair {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--sq) * 4);
+}
+
+.report-pair > .report-block {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.report-pair > .report-block:last-child {
+  flex: 1 1 calc(var(--sq) * 20);
+  max-width: calc(var(--sq) * 26);
+}
+
+.report h3 {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.report h4 {
+  margin: var(--sq) 0 8px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.key {
+  display: inline-block;
+}
+
+.key-mine {
+  width: 16px;
+  height: 10px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+.key-mnist {
+  width: 2px;
+  height: 14px;
+  margin-left: 14px;
+  background: var(--ink);
+}
+
+/* Una fila por número, sobre la misma regla que las barras de confianza: cada cuadradito es un
+   10%. La barra azul es tu letra; la rayita, el acierto de MNIST con ese número. */
+.digit-chart {
+  position: relative;
+}
+
+.digit-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.digit-rows li {
+  display: grid;
+  grid-template-columns: var(--sq) calc(var(--sq) * 10) calc(var(--sq) * 4);
+  align-items: center;
+  height: calc(var(--sq) + 4px);
+  border-radius: 3px;
+}
+
+.digit-rows li:hover,
+.digit-rows li:focus-visible {
+  background: var(--hover);
+}
+
+.digit-rows .bar-track {
+  position: relative;
+  height: 100%;
+  border-left: 1.5px solid var(--ink-soft);
+  background-image: linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px);
+  background-size: var(--sq) 100%;
+  background-position: -1px 0;
+}
+
+.digit-rows .bar {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  border-radius: 0 4px 4px 0; /* redondeada en la punta, recta contra el eje */
+  background: var(--accent);
+}
+
+.digit-rows .mnist {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
+.digit-rows .bar-value {
+  padding-left: 8px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.digit-rows li.empty .bar-value {
+  color: var(--ink-soft);
+}
+
+.tip {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  max-width: calc(var(--sq) * 14);
+  padding: 6px 10px;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 3px;
+  background: var(--paper);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.confusions {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.confusions li {
+  margin-bottom: 2px;
+}
+
+/* Los dibujos que leyó mal: la misma grilla de 28×28 que vio la red, en chiquito. */
+.mistakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 12px;
+}
+
+.mistakes figure {
+  margin: 0;
+  width: 72px;
+}
+
+.mistakes canvas {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--grid-strong);
+  background: var(--paper);
+  image-rendering: pixelated;
+}
+
+.mistakes figcaption {
+  display: block;
+  height: auto;
+  padding: 0;
+  margin-top: 3px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+.exams {
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.exams th,
+.exams td {
+  padding: 4px 18px 4px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--grid-strong);
+}
+
+.exams th {
+  font-weight: 650;
+  border-bottom: 1.5px solid var(--ink-soft);
+}
+
+.exams .num {
+  text-align: right;
+}
+
+/* La consulta SQL de cada bloque, a la vista para quien la quiera leer. */
+.sql {
+  margin-top: 10px;
+  max-width: 100%;
+}
+
+.sql summary {
+  width: fit-content;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.sql pre {
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  overflow-x: auto;
+  border-left: 3px solid var(--grid-strong);
+  background: rgba(247, 245, 239, 0.92);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+/* El SQL en letra de máquina de escribir: las columnas alineadas se leen como en el código. */
+.sql code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+.report-setup {
+  margin-top: calc(var(--sq) * 2);
+  max-width: 70ch;
+}
+
+@media (max-width: 600px) {
+  /* En el celular, lo que hay que dibujar va arriba del lienzo, en una sola línea: se ve sin
+     bajar la página. La grilla del avance queda para la pantalla grande. */
+  .bench {
+    gap: var(--sq);
+  }
+
+  .panel-exam {
+    order: -1;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    column-gap: 12px;
+  }
+
+  .panel-exam .caption {
+    height: auto;
+    padding: 0;
+  }
+
+  .exam-digit {
+    height: auto;
+    font-size: 3.5rem;
+    line-height: 1;
+  }
+
+  .exam-count {
+    margin: 0;
+  }
+
+  .exam-progress,
+  .panel-exam > .note:last-child {
+    display: none;
+  }
+
+  .exam-next,
+  #exam-problem {
+    grid-column: 1 / -1;
+  }
+
+  .exam-next {
+    margin-top: 10px;
+  }
+
+  .correction {
+    --cell: 30px;
+  }
+
+  .correction li {
+    font-size: 1.125rem;
+  }
+
+  .correction li.miss::before {
+    inset: 3px 4px;
+  }
+
+  .digit-rows li {
+    grid-template-columns: var(--sq) calc(var(--sq) * 10) 1fr;
+  }
+
+  .report-lead {
+    font-size: 1.25rem;
+  }
+
+  .tabs a {
+    padding: 6px 12px 5px;
   }
 }

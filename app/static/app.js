@@ -1,10 +1,13 @@
 /* digit-lens: dibujar, pedirle a la red que adivine y mostrar lo que vio.
 
-   Sin framework, en cuatro partes:
+   Sin framework, en siete partes:
    1. Textos en castellano e inglés (TEXTS) y el botón para cambiar de idioma.
    2. El lienzo: los trazos con pointer events (mouse, lápiz y dedo).
    3. Los pedidos a la API: como mucho uno cada 150 ms y nunca dos a la vez.
-   4. Dibujar la respuesta: el número, las barras, la grilla de 28×28 y las lupitas. */
+   4. Dibujar la respuesta: el número, las barras, la grilla de 28×28 y las lupitas.
+   5. (Etapa 5) Las pestañas y "¿acertó?": guardar el dibujo con la respuesta correcta.
+   6. (Etapa 5) El examen: pide un número por turno y no muestra nada hasta el final.
+   7. (Etapa 5) Tu letra: el boletín que arman las consultas SQL. */
 
 "use strict";
 
@@ -16,6 +19,8 @@ const MIN_STEP_PX = 1.5; // puntos más juntos que esto no agregan nada al trazo
 const SURE = 0.8; // desde acá, "está segura"
 const TORN = 0.5; // por debajo, "no se decide"
 const LANG_KEY = "digit-lens-lang";
+const EXAM_KEY = "digit-lens-exam"; // el examen en curso, para seguirlo si recargás la página
+const VIEWS = { "#dibujar": "draw", "#examen": "exam", "#tu-letra": "report" };
 
 // --- 1. Textos ---------------------------------------------------------------------------
 const TEXTS = {
@@ -67,6 +72,96 @@ const TEXTS = {
       `números escritos a mano de MNIST.` +
       (acc ? ` En un examen con ${tests} números que nunca vio, acierta el ${acc}.` : ""),
     apiLink: "La API, documentada por FastAPI",
+    // Etapa 5
+    tabsAria: "Partes de la app",
+    tabDraw: "Dibujar",
+    tabExam: "Examen",
+    tabReport: "Tu letra",
+    confirmAsk: "¿Acertó?",
+    confirmYes: (d) => `Sí, es un ${d}`,
+    confirmNo: "No, era el",
+    confirmKeys: "Con el teclado: Enter si acertó, o la tecla del número que era.",
+    saved: (d, n) =>
+      `Guardado como ${d}. ` + (n === 1 ? "Es el primer dibujo guardado." : `Van ${count(n)} dibujos guardados.`),
+    saveFailed: "No pude guardar el dibujo. Fijate que serve.py siga corriendo y probá de nuevo.",
+    examAsk: "Dibujá un",
+    examCount: (i, n) => `Dibujo ${i} de ${n}`,
+    examNext: "Listo, el siguiente",
+    examFinish: "Listo, terminar",
+    examNote:
+      "No ves qué dice la red hasta el final (tampoco pases a Dibujar en el medio): así el " +
+      "examen mide tu letra, y no cuánto la ayudás.",
+    examTurnAnnounce: (d, i, n) => `Dibujá un ${d}. Dibujo ${i} de ${n}.`,
+    examIntroTitle: "El examen de tu letra",
+    examIntro: (n, per) =>
+      `La página te pide ${n} números, ${per} de cada uno, en desorden. Dibujás cada uno ` +
+      `como te sale y pasás al siguiente: son unos ${Math.max(1, Math.round(n / 10))} minutos.`,
+    examWhy:
+      "Mientras dura, no ves qué dice la red. Si la vieras fallar con tus 7, empezarías a " +
+      "dibujarlos distinto, y el examen mediría eso en vez de tu letra. La corrección " +
+      "aparece al final.",
+    examStart: "Empezar el examen",
+    examScore: (c, n) => `Leyó bien ${c} de tus ${n} números.`,
+    examCorrectionNote:
+      "Cada casillero es un turno, en el orden en que dibujaste. En azul, los que leyó bien; " +
+      "en naranja y con un círculo, los que leyó mal, con lo que leyó arriba.",
+    examSeeReport: "Ver tu letra",
+    examAgain: "Hacer otro examen",
+    examConflict:
+      "Ese turno ya estaba guardado (¿el examen está abierto en otra pestaña?). Seguís " +
+      "desde el que toca.",
+    examEmpty: "El lienzo está vacío: dibujá el número antes de pasar al siguiente.",
+    examOffline: "No pude guardar el dibujo. Fijate que serve.py siga corriendo y probá de nuevo.",
+    turnOk: (a) => `Pediste un ${a} y lo leyó bien`,
+    turnMiss: (a, s) => `Pediste un ${a} y leyó un ${s}`,
+    correctionAria: "La corrección del examen, turno por turno",
+    reportTitle: "Tu letra contra MNIST",
+    reportEmpty: (n) =>
+      `Todavía no terminaste un examen con esta red. El boletín sale del examen: ${n} ` +
+      `números, unos ${Math.max(1, Math.round(n / 10))} minutos.`,
+    reportGoExam: "Hacer el examen",
+    reportLead: (c, n, mine, mnist) =>
+      `La red leyó bien ${c} de tus ${n} números del examen: el ${mine}.` +
+      (mnist ? ` Con los 10.000 de MNIST que nunca vio, acierta el ${mnist}.` : ""),
+    reportSmall: (per, points) =>
+      `Con ${per} ${per === 1 ? "dibujo" : "dibujos"} por número, el acierto de cada uno es ` +
+      `aproximado: un error de más o de menos lo mueve ${points} puntos.`,
+    reportOffline:
+      "No pude traer el boletín. Fijate que serve.py siga corriendo y volvé a abrir esta pestaña.",
+    sqlSummary: "La consulta SQL",
+    byDigitTitle: "Número por número",
+    legendMine: "tu letra",
+    legendMnist: "MNIST",
+    digitValue: (c, n) => `${c} de ${n}`,
+    digitNone: "sin dibujos",
+    digitTip: (d, c, n, mnist) =>
+      (n ? `El ${d}: leyó bien ${c} de ${n}.` : `El ${d}: todavía sin dibujos.`) +
+      (mnist ? ` En MNIST acierta el ${mnist}.` : ""),
+    confusionsTitle: "Lo que más confunde",
+    confusion: (truth, said, times) =>
+      `Tus ${truth}, leídos como ${said}: ${times} ${times === 1 ? "vez" : "veces"}`,
+    noConfusions: "Nada: leyó bien todos tus números del examen.",
+    mistakesTitle: "Los que leyó mal",
+    mistake: (truth, said, p) => `era ${truth}, leyó ${said} (${p})`,
+    mistakeAria: (truth, said) => `Un ${truth} que la red leyó como ${said}`,
+    noMistakes: "Ninguno.",
+    examsTitle: "Tus exámenes",
+    examsHeadExam: "Examen",
+    examsHeadStarted: "Empezó",
+    examsHeadDrawn: "Dibujos",
+    examsHeadRead: "Leyó bien",
+    examDrawn: (n, planned) => (n < planned ? `${n} de ${planned}` : `${n}`),
+    freeTitle: "Y el modo libre",
+    freeLine: (c, n, p) =>
+      `En el modo libre guardaste ${n} ${n === 1 ? "dibujo" : "dibujos"} y leyó bien ${c} ` +
+      `(${p}). No cuentan para tu letra: con las barras a la vista, uno retoca el trazo ` +
+      `hasta que acierta.`,
+    freeNone:
+      "Todavía no guardaste dibujos en el modo libre. Cuando la red adivina, en la pestaña " +
+      "Dibujar, contestás si acertó y el dibujo queda guardado.",
+    setupLine: (version, center, pen) =>
+      `Solo cuentan los dibujos corregidos por esta red (versión ${version}), con el ` +
+      `preparado del dibujo ${center ? "prendido" : "apagado"} y el trazo en ${pen}.`,
   },
   en: {
     langGroup: "Language",
@@ -113,12 +208,102 @@ const TEXTS = {
       `MNIST's handwritten digits.` +
       (acc ? ` On a test of ${tests} digits it never saw, it gets ${acc} right.` : ""),
     apiLink: "The API, documented by FastAPI",
+    // Stage 5
+    tabsAria: "Parts of the app",
+    tabDraw: "Draw",
+    tabExam: "Test",
+    tabReport: "Your handwriting",
+    confirmAsk: "Did it get it right?",
+    confirmYes: (d) => `Yes, it's a ${d}`,
+    confirmNo: "No, it was a",
+    confirmKeys: "With the keyboard: Enter if it got it right, or the key of the digit it was.",
+    saved: (d, n) =>
+      `Saved as ${d}. ` + (n === 1 ? "It's the first drawing saved." : `${count(n)} drawings saved so far.`),
+    saveFailed: "Couldn't save the drawing. Check that serve.py is still running and try again.",
+    examAsk: "Draw a",
+    examCount: (i, n) => `Drawing ${i} of ${n}`,
+    examNext: "Done, next one",
+    examFinish: "Done, finish",
+    examNote:
+      "You won't see what the network says until the end (don't switch to Draw halfway " +
+      "either): that way the test measures your handwriting, not how much you help it.",
+    examTurnAnnounce: (d, i, n) => `Draw a ${d}. Drawing ${i} of ${n}.`,
+    examIntroTitle: "The handwriting test",
+    examIntro: (n, per) =>
+      `The page asks you for ${n} digits, ${per} of each, shuffled. Draw each one as it ` +
+      `comes and move on: about ${Math.max(1, Math.round(n / 10))} minutes.`,
+    examWhy:
+      "While it lasts, you don't see what the network says. If you saw it miss your 7s, " +
+      "you'd start drawing them differently, and the test would measure that instead of " +
+      "your handwriting. The grading shows up at the end.",
+    examStart: "Start the test",
+    examScore: (c, n) => `It read ${c} of your ${n} digits right.`,
+    examCorrectionNote:
+      "Each box is a turn, in the order you drew. In blue, the ones it read right; in orange " +
+      "and circled, the ones it misread, with what it read on top.",
+    examSeeReport: "See your handwriting",
+    examAgain: "Take another test",
+    examConflict:
+      "That turn was already saved (is the test open in another tab?). You go on from the " +
+      "right one.",
+    examEmpty: "The canvas is empty: draw the digit before moving on.",
+    examOffline: "Couldn't save the drawing. Check that serve.py is still running and try again.",
+    turnOk: (a) => `You were asked for a ${a} and it read it right`,
+    turnMiss: (a, s) => `You were asked for a ${a} and it read a ${s}`,
+    correctionAria: "The test's grading, turn by turn",
+    reportTitle: "Your handwriting vs. MNIST",
+    reportEmpty: (n) =>
+      `No finished test with this network yet. The report comes from the test: ${n} ` +
+      `digits, about ${Math.max(1, Math.round(n / 10))} minutes.`,
+    reportGoExam: "Take the test",
+    reportLead: (c, n, mine, mnist) =>
+      `The network read ${c} of your ${n} test digits right: ${mine}.` +
+      (mnist ? ` On the 10,000 MNIST digits it never saw, it gets ${mnist}.` : ""),
+    reportSmall: (per, points) =>
+      `With ${per} ${per === 1 ? "drawing" : "drawings"} per digit, each digit's score is ` +
+      `rough: one mistake more or less moves it ${points} points.`,
+    reportOffline: "Couldn't load the report. Check that serve.py is still running and reopen this tab.",
+    sqlSummary: "The SQL query",
+    byDigitTitle: "Digit by digit",
+    legendMine: "your handwriting",
+    legendMnist: "MNIST",
+    digitValue: (c, n) => `${c} of ${n}`,
+    digitNone: "no drawings",
+    digitTip: (d, c, n, mnist) =>
+      (n ? `The ${d}: read ${c} of ${n} right.` : `The ${d}: no drawings yet.`) +
+      (mnist ? ` On MNIST it gets ${mnist}.` : ""),
+    confusionsTitle: "What it mixes up most",
+    confusion: (truth, said, times) =>
+      `Your ${truth}s, read as ${said}: ${times} ${times === 1 ? "time" : "times"}`,
+    noConfusions: "Nothing: it read all your test digits right.",
+    mistakesTitle: "The ones it misread",
+    mistake: (truth, said, p) => `was ${truth}, read ${said} (${p})`,
+    mistakeAria: (truth, said) => `A ${truth} the network read as ${said}`,
+    noMistakes: "None.",
+    examsTitle: "Your tests",
+    examsHeadExam: "Test",
+    examsHeadStarted: "Started",
+    examsHeadDrawn: "Drawings",
+    examsHeadRead: "Read right",
+    examDrawn: (n, planned) => (n < planned ? `${n} of ${planned}` : `${n}`),
+    freeTitle: "And free drawing",
+    freeLine: (c, n, p) =>
+      `In free drawing you saved ${n} ${n === 1 ? "drawing" : "drawings"} and it read ${c} ` +
+      `right (${p}). They don't count for your handwriting: with the bars in sight, you touch ` +
+      `up the stroke until it gets it.`,
+    freeNone:
+      "No free drawings saved yet. When the network guesses, in the Draw tab, you answer " +
+      "whether it got it right and the drawing is saved.",
+    setupLine: (version, center, pen) =>
+      `Only drawings graded by this network (version ${version}) count, with drawing ` +
+      `preparation ${center ? "on" : "off"} and the stroke at ${pen}.`,
   },
 };
 
 // --- Estado y piezas de la página ----------------------------------------------------------
 const state = {
   lang: "es",
+  view: "draw", // "draw", "exam" o "report": la pestaña elegida
   strokes: [], // cada trazo: puntos [x, y] como fracción del lienzo (de 0 a 1)
   current: null, // el trazo que se está dibujando
   pointerId: null, // el dedo (o mouse) que dibuja: uno por vez
@@ -132,21 +317,65 @@ const state = {
   timer: null,
   lastSent: -Infinity,
   finalPending: false, // el próximo resultado es el de un trazo terminado: se anuncia
+  saving: false, // un "¿acertó?" viajando
+  exam: null, // el examen en curso (o el último terminado), como lo devuelve la API
+  examBusy: false,
+  examProblem: null,
+  report: null,
+  reportProblem: false,
 };
 
 const $ = (id) => document.getElementById(id);
 const el = {
+  tabs: $("tabs"),
+  bench: $("bench"),
   pad: $("pad"),
   padBox: $("pad-box"),
   hint: $("pad-hint"),
   undo: $("undo"),
   clear: $("clear"),
+  seenPanel: $("seen-panel"),
   seen: $("seen"),
+  answerPanel: $("answer-panel"),
   bars: $("bars"),
   digit: $("verdict-digit"),
   verdict: $("verdict-text"),
   rawNote: $("raw-note"),
   seenNote: $("seen-note"),
+  confirm: $("confirm"),
+  confirmYes: $("confirm-yes"),
+  digitKeys: $("digit-keys"),
+  saveStatus: $("save-status"),
+  examPanel: $("exam-panel"),
+  examDigit: $("exam-digit"),
+  examCount: $("exam-count"),
+  examProgress: $("exam-progress"),
+  examNext: $("exam-next"),
+  examProblem: $("exam-problem"),
+  examSheet: $("exam-sheet"),
+  examIntro: $("exam-intro"),
+  examIntroText: $("exam-intro-text"),
+  examIntroProblem: $("exam-intro-problem"),
+  examStart: $("exam-start"),
+  examDone: $("exam-done"),
+  examScore: $("exam-score"),
+  correction: $("correction"),
+  examAgain: $("exam-again"),
+  report: $("report"),
+  reportProblem: $("report-problem"),
+  reportEmpty: $("report-empty"),
+  reportEmptyText: $("report-empty-text"),
+  reportBody: $("report-body"),
+  reportLead: $("report-lead"),
+  reportSmall: $("report-small"),
+  digitRows: $("digit-rows"),
+  tip: $("tip"),
+  confusions: $("confusions"),
+  mistakes: $("mistakes"),
+  examsRows: $("exams-rows"),
+  freeLine: $("free-line"),
+  reportSetup: $("report-setup"),
+  inside: $("inside"),
   layers: [$("layer-1"), $("layer-2")],
   layerTitles: [$("layer-1-title"), $("layer-2-title")],
   about: $("about"),
@@ -160,6 +389,7 @@ const COLOR = {
   negative: cssColor("--negative"),
   grid: cssColor("--grid"),
   gridStrong: cssColor("--grid-strong"),
+  ink: cssColor("--ink"),
 };
 const SQ = parseFloat(cssColor("--sq"));
 
@@ -184,6 +414,14 @@ function percentFine(value) {
 
 function count(n) {
   return new Intl.NumberFormat(state.lang === "es" ? "es-AR" : "en-US").format(n);
+}
+
+function decimal(value) {
+  return new Intl.NumberFormat(state.lang === "es" ? "es-AR" : "en-US").format(value);
+}
+
+function say(text) {
+  el.announce.textContent = text;
 }
 
 function pickLanguage() {
@@ -216,6 +454,9 @@ function applyLanguage(lang) {
   }
   renderModel();
   renderVerdict();
+  renderConfirm();
+  renderExam();
+  renderReport();
 }
 
 // --- 2. El lienzo ---------------------------------------------------------------------------
@@ -285,6 +526,9 @@ function redrawPad() {
 
 function onPointerDown(event) {
   if (state.pointerId !== null) return; // ya hay un dedo dibujando
+  // Mientras viaja el dibujo anterior (examen o "¿Acertó?"), el lienzo espera: si no, la
+  // respuesta llegaría y borraría el trazo nuevo, o se mezclaría con el que se está guardando.
+  if (state.examBusy || state.saving) return;
   if (event.pointerType === "mouse" && event.button !== 0) return;
   event.preventDefault();
   try {
@@ -295,6 +539,7 @@ function onPointerDown(event) {
   state.pointerId = event.pointerId;
   state.current = [padPoint(event)];
   state.strokes.push(state.current);
+  el.saveStatus.hidden = true; // un dibujo nuevo: el "guardado" anterior ya no es noticia
   drawDot(state.current[0]);
   drawingChanged();
 }
@@ -321,6 +566,8 @@ function onPointerUp(event) {
   state.current = null;
   state.finalPending = true;
   schedulePrediction();
+  renderConfirm();
+  renderExamButton();
 }
 
 function drawingChanged() {
@@ -335,6 +582,8 @@ function drawingChanged() {
   } else {
     schedulePrediction();
   }
+  renderConfirm();
+  renderExamButton();
 }
 
 function undoStroke() {
@@ -356,10 +605,30 @@ function clearDrawing() {
   drawingChanged();
 }
 
+/** El dibujo como lo recibe la API: el tamaño del lienzo y los trazos en píxeles. */
+function drawingBody() {
+  const { width, height } = padSize();
+  const round = (value) => Math.round(value * 10) / 10;
+  return {
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
+    strokes: state.strokes.map((stroke) => stroke.map(([x, y]) => [round(x * width), round(y * height)])),
+  };
+}
+
+async function postJson(url, body) {
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
 // --- 3. Los pedidos a la API ---------------------------------------------------------------
 /** Pide una predicción: enseguida si pasaron 150 ms desde la última, si no, al cumplirse. */
 function schedulePrediction() {
-  if (state.strokes.length === 0) return;
+  // En el examen no se le pregunta nada a la red mientras dibujás: ni siquiera de reojo.
+  if (state.strokes.length === 0 || state.view !== "draw") return;
   state.dirty = true;
   if (state.inFlight || state.timer !== null) return; // al volver la que viaja, sale otra
   const wait = Math.max(0, state.lastSent + PREDICT_EVERY_MS - performance.now());
@@ -368,26 +637,16 @@ function schedulePrediction() {
 
 async function sendPrediction() {
   state.timer = null;
-  if (!state.dirty || state.strokes.length === 0) return;
+  if (!state.dirty || state.strokes.length === 0 || state.view !== "draw") return;
   if (!state.model) loadModel(); // si la ficha no llegó al abrir la página, otra oportunidad
   state.dirty = false;
   state.inFlight = true;
   state.lastSent = performance.now();
   const generation = state.generation;
   const announceThis = state.finalPending && state.pointerId === null;
-  const { width, height } = padSize();
-  const round = (value) => Math.round(value * 10) / 10;
-  const body = {
-    width: Math.max(1, Math.round(width)),
-    height: Math.max(1, Math.round(height)),
-    strokes: state.strokes.map((stroke) => stroke.map(([x, y]) => [round(x * width), round(y * height)])),
-  };
+  renderConfirm();
   try {
-    const response = await fetch("/api/predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const response = await postJson("/api/predict", drawingBody());
     if (generation !== state.generation) return; // es de un dibujo que ya no está
     if (response.status === 422) {
       const tooBig = await isTooBig(response);
@@ -405,7 +664,7 @@ async function sendPrediction() {
     renderResult();
     if (!state.problem && announceThis && !state.dirty) {
       state.finalPending = false;
-      el.announce.textContent = el.verdict.textContent; // ya con la respuesta nueva
+      say(el.verdict.textContent); // ya con la respuesta nueva
     }
   } catch {
     if (generation === state.generation) {
@@ -415,6 +674,7 @@ async function sendPrediction() {
   } finally {
     state.inFlight = false;
     if (state.dirty) schedulePrediction();
+    renderConfirm();
   }
 }
 
@@ -448,6 +708,7 @@ function renderResult() {
   renderBars();
   drawSeen();
   drawMaps();
+  renderConfirm();
 }
 
 function renderVerdict() {
@@ -472,14 +733,15 @@ function renderVerdict() {
   el.verdict.textContent = t(top >= SURE ? "sure" : top >= TORN ? "unsure" : "torn", ...args);
 }
 
+function span(className, text = "") {
+  const node = document.createElement("span");
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
 function buildBars() {
   for (let digit = 0; digit < 10; digit++) {
-    const span = (className, text = "") => {
-      const node = document.createElement("span");
-      node.className = className;
-      node.textContent = text;
-      return node;
-    };
     const track = span("bar-track");
     track.append(span("bar"));
     const row = document.createElement("li");
@@ -500,6 +762,21 @@ function renderBars() {
   }
 }
 
+/** Pinta una grilla de 28×28 (bytes de 0 a 255) en un lienzo: cada cuadradito con su tinta. */
+function paintGrid(ctx, image, width) {
+  const cell = width / 28;
+  const [r, g, b] = rgb(COLOR.accent);
+  for (let i = 0; i < image.length; i++) {
+    if (image[i] === 0) continue;
+    const row = Math.floor(i / 28);
+    const col = i % 28;
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${image[i] / 255})`;
+    const x = Math.round(col * cell);
+    const y = Math.round(row * cell);
+    ctx.fillRect(x, y, Math.round((col + 1) * cell) - x, Math.round((row + 1) * cell) - y);
+  }
+}
+
 /** La imagen de 28×28 que vio la red: cada cuadradito, con tanta tinta como recibió. */
 function drawSeen() {
   const { width } = fitCanvas(el.seen, seenCtx);
@@ -517,18 +794,7 @@ function drawSeen() {
     seenCtx.lineTo(width, at);
     seenCtx.stroke();
   }
-  if (!state.result) return;
-  const [r, g, b] = rgb(COLOR.accent);
-  const image = state.result.image;
-  for (let i = 0; i < image.length; i++) {
-    if (image[i] === 0) continue;
-    const row = Math.floor(i / 28);
-    const col = i % 28;
-    seenCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${image[i] / 255})`;
-    const x = Math.round(col * cell);
-    const y = Math.round(row * cell);
-    seenCtx.fillRect(x, y, Math.round((col + 1) * cell) - x, Math.round((row + 1) * cell) - y);
-  }
+  if (state.result) paintGrid(seenCtx, state.result.image, width);
 }
 
 /** Pinta el mapa de una lupita (bytes de 0 a 255) en un lienzo chico: más tinta, más encendida.
@@ -624,6 +890,8 @@ async function loadModel() {
     state.model = await response.json();
     buildTiles();
     renderModel();
+    el.tabs.hidden = !state.model.saving; // sin base no hay examen ni boletín
+    showView(viewFromHash());
   } catch {
     state.problem = "offline";
     renderVerdict();
@@ -632,17 +900,459 @@ async function loadModel() {
   }
 }
 
+// --- 5. Las pestañas y "¿acertó?" -----------------------------------------------------------
+function viewFromHash() {
+  return VIEWS[location.hash] || "draw";
+}
+
+/** Muestra una pestaña. Cambiar de pestaña borra el dibujo: uno del modo libre nunca termina
+ * mandado como respuesta del examen, ni al revés. */
+function showView(view) {
+  if (!state.model || !state.model.saving) view = "draw";
+  const changed = view !== state.view;
+  state.view = view;
+  for (const link of el.tabs.querySelectorAll("a")) {
+    if (link.dataset.view === view) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (changed) {
+    clearDrawing();
+    state.result = null;
+    state.problem = null;
+    el.saveStatus.hidden = true;
+    renderResult();
+  }
+  el.seenPanel.hidden = view !== "draw";
+  el.answerPanel.hidden = view !== "draw";
+  el.inside.hidden = view !== "draw";
+  el.report.hidden = view !== "report";
+  if (view === "exam") enterExam();
+  else {
+    el.examPanel.hidden = true;
+    el.examSheet.hidden = true;
+    el.bench.hidden = view !== "draw";
+  }
+  if (view === "report") loadReport();
+  requestAnimationFrame(() => {
+    redrawPad();
+    if (view === "draw") drawSeen();
+    alignPageGrid();
+  });
+}
+
+/** La fila "¿Acertó?": solo con una respuesta al día y sin nada viajando. */
+function renderConfirm() {
+  const ready =
+    state.view === "draw" &&
+    Boolean(state.model && state.model.saving) &&
+    Boolean(state.result) &&
+    !state.problem;
+  el.confirm.hidden = !ready;
+  if (!ready) return;
+  const busy = state.saving || state.inFlight || state.dirty || state.pointerId !== null;
+  el.confirmYes.textContent = t("confirmYes", state.result.digit);
+  el.confirmYes.disabled = busy;
+  for (const key of el.digitKeys.children) {
+    // "No, era el 7" no tiene sentido si dijo 7: esa tecla queda, pero apagada (no corre las otras).
+    key.disabled = busy || Number(key.dataset.digit) === state.result.digit;
+  }
+}
+
+function buildDigitKeys() {
+  for (let digit = 0; digit < 10; digit++) {
+    const key = document.createElement("button");
+    key.type = "button";
+    key.textContent = String(digit);
+    key.dataset.digit = String(digit);
+    key.addEventListener("click", () => saveDrawing(digit));
+    el.digitKeys.append(key);
+  }
+}
+
+/** Guarda el dibujo con la respuesta correcta y deja el lienzo listo para el siguiente. */
+async function saveDrawing(truth) {
+  if (state.saving || !state.result || state.strokes.length === 0) return;
+  state.saving = true;
+  renderConfirm();
+  try {
+    const response = await postJson("/api/drawings", { truth, drawing: drawingBody() });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const saved = await response.json();
+    el.saveStatus.textContent = t("saved", truth, saved.count);
+    clearDrawing();
+  } catch {
+    el.saveStatus.textContent = t("saveFailed");
+  } finally {
+    state.saving = false;
+    el.saveStatus.hidden = false;
+    say(el.saveStatus.textContent);
+    renderConfirm();
+  }
+}
+
+// --- 6. El examen ---------------------------------------------------------------------------
+function rememberExam(id) {
+  try {
+    if (id === null) localStorage.removeItem(EXAM_KEY);
+    else localStorage.setItem(EXAM_KEY, String(id));
+  } catch {
+    // sin localStorage: si recargás la página, el examen empieza de nuevo
+  }
+}
+
+function rememberedExam() {
+  try {
+    return localStorage.getItem(EXAM_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Al abrir la pestaña: si había un examen (a medias o terminado), se lo trae de la API. */
+async function enterExam() {
+  const id = rememberedExam();
+  if (id && (!state.exam || String(state.exam.id) !== id)) {
+    try {
+      const response = await fetch(`/api/exams/${encodeURIComponent(id)}`);
+      // Si mientras tanto empezó otro examen ("Empezar"), esta respuesta es vieja: se tira.
+      if (rememberedExam() !== id) return;
+      if (response.ok) state.exam = await response.json();
+      else if (response.status === 404) rememberExam(null); // la base se borró o es otra
+    } catch {
+      state.examProblem = "examOffline";
+    }
+  }
+  if (state.view === "exam") renderExam();
+}
+
+async function startExam() {
+  if (state.examBusy) return;
+  state.examBusy = true;
+  state.examProblem = null;
+  renderExam();
+  try {
+    const response = await postJson("/api/exams");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    state.exam = await response.json();
+    rememberExam(state.exam.id);
+    clearDrawing();
+    announceTurn();
+  } catch {
+    state.examProblem = "examOffline";
+  } finally {
+    state.examBusy = false;
+    renderExam();
+    requestAnimationFrame(redrawPad);
+  }
+}
+
+/** "Listo, el siguiente": guarda el dibujo de este turno y pasa al que sigue. */
+async function submitTurn() {
+  const exam = state.exam;
+  if (state.examBusy || !exam || exam.done || state.pointerId !== null) return;
+  if (state.strokes.length === 0) {
+    state.examProblem = "examEmpty";
+    renderExam();
+    return;
+  }
+  state.examBusy = true;
+  state.examProblem = null;
+  renderExamButton();
+  try {
+    const response = await postJson(`/api/exams/${exam.id}/answers`, {
+      position: exam.answered,
+      drawing: drawingBody(),
+    });
+    if (response.ok) {
+      state.exam = await response.json();
+      clearDrawing();
+      if (!state.exam.done) announceTurn();
+    } else if (response.status === 409) {
+      // Otra pestaña avanzó el examen: se sigue desde el turno que toca de verdad.
+      const again = await fetch(`/api/exams/${exam.id}`);
+      if (again.ok) state.exam = await again.json();
+      state.examProblem = "examConflict";
+      clearDrawing();
+    } else if (response.status === 422) {
+      state.examProblem = "examEmpty";
+    } else {
+      state.examProblem = "examOffline";
+    }
+  } catch {
+    state.examProblem = "examOffline";
+  } finally {
+    state.examBusy = false;
+    renderExam();
+    if (state.exam && state.exam.done) requestAnimationFrame(alignPageGrid);
+  }
+}
+
+function announceTurn() {
+  const exam = state.exam;
+  say(t("examTurnAnnounce", exam.asked, exam.answered + 1, exam.size));
+}
+
+function renderExamButton() {
+  const exam = state.exam;
+  if (!exam || exam.done) return;
+  el.examNext.textContent = t(exam.answered + 1 === exam.size ? "examFinish" : "examNext");
+  el.examNext.disabled = state.examBusy || state.strokes.length === 0 || state.pointerId !== null;
+}
+
+function renderExam() {
+  if (state.view !== "exam") return;
+  const exam = state.exam;
+  const running = Boolean(exam) && !exam.done;
+  el.bench.hidden = !running;
+  el.examPanel.hidden = !running;
+  el.examSheet.hidden = running;
+  el.examIntro.hidden = Boolean(exam) && exam.done ? true : running;
+  el.examDone.hidden = !(exam && exam.done);
+  el.examStart.disabled = state.examBusy;
+  el.examAgain.disabled = state.examBusy;
+  const per = state.model ? state.model.exam_per_digit : 10;
+  el.examIntroText.textContent = t("examIntro", per * 10, per);
+  const problem = state.examProblem ? t(state.examProblem) : "";
+  el.examProblem.textContent = problem;
+  el.examProblem.hidden = !problem || !running;
+  el.examIntroProblem.textContent = problem;
+  el.examIntroProblem.hidden = !problem || running;
+  if (running) {
+    el.examDigit.textContent = String(exam.asked);
+    el.examCount.textContent = t("examCount", exam.answered + 1, exam.size);
+    renderProgress(exam);
+    renderExamButton();
+  } else if (exam && exam.done) {
+    renderCorrection(exam);
+  }
+}
+
+/** La grilla del avance: rayado los dibujados, con birome el que toca. */
+function renderProgress(exam) {
+  if (el.examProgress.children.length !== exam.size) {
+    el.examProgress.replaceChildren(
+      ...Array.from({ length: exam.size }, () => document.createElement("li")),
+    );
+  }
+  [...el.examProgress.children].forEach((cell, i) => {
+    cell.className = i < exam.answered ? "drawn" : i === exam.answered ? "now" : "";
+  });
+}
+
+/** La corrección: cada turno en su casillero, bien en azul, mal en naranja con lo que leyó. */
+function renderCorrection(exam) {
+  const results = exam.results || [];
+  const right = results.filter((turn) => turn.asked === turn.said).length;
+  el.examScore.textContent = t("examScore", right, results.length);
+  el.correction.setAttribute("aria-label", t("correctionAria"));
+  el.correction.replaceChildren(
+    ...results.map((turn) => {
+      const cell = document.createElement("li");
+      const ok = turn.asked === turn.said;
+      cell.className = ok ? "ok" : "miss";
+      cell.append(span("asked", String(turn.asked)));
+      if (!ok) cell.append(span("said", String(turn.said)));
+      cell.title = ok ? t("turnOk", turn.asked) : t("turnMiss", turn.asked, turn.said);
+      cell.setAttribute("aria-label", cell.title);
+      return cell;
+    }),
+  );
+}
+
+// --- 7. Tu letra: el boletín ---------------------------------------------------------------
+async function loadReport() {
+  try {
+    const response = await fetch("/api/report");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    state.report = await response.json();
+    state.reportProblem = false;
+  } catch {
+    state.reportProblem = true;
+  }
+  renderReport();
+}
+
+function renderReport() {
+  if (state.view !== "report") return;
+  el.reportProblem.textContent = state.reportProblem ? t("reportOffline") : "";
+  el.reportProblem.hidden = !state.reportProblem;
+  const report = state.report;
+  const empty = !report || report.total === 0;
+  el.reportEmpty.hidden = !report || !empty;
+  el.reportBody.hidden = empty;
+  const per = state.model ? state.model.exam_per_digit : 10;
+  el.reportEmptyText.textContent = t("reportEmpty", per * 10);
+  if (empty) return;
+
+  const mnist = report.mnist.acc === null ? null : percentFine(report.mnist.acc);
+  el.reportLead.textContent = t(
+    "reportLead",
+    report.correct,
+    report.total,
+    percent(report.correct / report.total),
+    mnist,
+  );
+  // Cuántos dibujos tiene un número, típicamente: con eso se dice cuán aproximado es cada uno.
+  const typical = Math.max(1, Math.min(...report.by_digit.filter((d) => d.total).map((d) => d.total)));
+  el.reportSmall.textContent = t("reportSmall", typical, Math.round(100 / typical));
+  for (const code of el.reportBody.querySelectorAll("code[data-sql]")) {
+    code.textContent = report.sql[code.dataset.sql];
+  }
+  renderDigitRows(report);
+  renderConfusions(report);
+  renderExamsTable(report);
+  const free = report.free;
+  el.freeLine.textContent = free.total
+    ? t("freeLine", free.correct, free.total, percent(free.correct / free.total))
+    : t("freeNone");
+  el.reportSetup.textContent = t(
+    "setupLine",
+    report.setup.model,
+    report.setup.center_drawing,
+    decimal(report.setup.pen_ratio),
+  );
+}
+
+/** Una fila por número: la barra es tu letra, la rayita es MNIST, y al final "9 de 10". */
+function renderDigitRows(report) {
+  const mnist = report.mnist.by_digit;
+  el.digitRows.replaceChildren(
+    ...report.by_digit.map((score) => {
+      const row = document.createElement("li");
+      const track = span("bar-track");
+      const share = score.total ? score.correct / score.total : 0;
+      const bar = span("bar");
+      bar.style.width = `${share * 100}%`;
+      if (score.total) track.append(bar);
+      const mnistText = mnist ? percentFine(mnist[score.digit]) : null;
+      if (mnist) {
+        const tick = span("mnist");
+        tick.style.left = `${mnist[score.digit] * 100}%`;
+        track.append(tick);
+      }
+      row.className = score.total ? "" : "empty";
+      row.append(
+        span("bar-label", String(score.digit)),
+        track,
+        span("bar-value", score.total ? t("digitValue", score.correct, score.total) : t("digitNone")),
+      );
+      row.tabIndex = 0;
+      row.dataset.tip = t("digitTip", score.digit, score.correct, score.total, mnistText);
+      row.setAttribute("aria-label", row.dataset.tip);
+      return row;
+    }),
+  );
+}
+
+/** El cartelito de una fila: aparece al pasar el mouse o al llegar con el teclado. */
+function showTip(row) {
+  if (!row || !row.dataset.tip) return hideTip();
+  el.tip.textContent = row.dataset.tip;
+  el.tip.hidden = false;
+  const chart = el.digitRows.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  el.tip.style.left = `${SQ * 11}px`;
+  el.tip.style.top = `${box.bottom - chart.top + 4}px`;
+}
+
+function hideTip() {
+  el.tip.hidden = true;
+}
+
+function renderConfusions(report) {
+  el.confusions.replaceChildren(
+    ...(report.confusions.length
+      ? report.confusions.map((c) => {
+          const item = document.createElement("li");
+          item.textContent = t("confusion", c.truth, c.predicted, c.times);
+          return item;
+        })
+      : [Object.assign(document.createElement("p"), { textContent: t("noConfusions") })]),
+  );
+  el.mistakes.replaceChildren(
+    ...(report.mistakes.length
+      ? report.mistakes.map((m) => {
+          const figure = document.createElement("figure");
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 56;
+          canvas.setAttribute("role", "img");
+          canvas.setAttribute("aria-label", t("mistakeAria", m.truth, m.predicted));
+          paintGrid(canvas.getContext("2d"), bytesFromBase64(m.image), 56);
+          const caption = document.createElement("figcaption");
+          caption.textContent = t("mistake", m.truth, m.predicted, percent(m.confidence));
+          figure.append(canvas, caption);
+          return figure;
+        })
+      : [Object.assign(document.createElement("p"), { textContent: t("noMistakes") })]),
+  );
+}
+
+function renderExamsTable(report) {
+  const when = new Intl.DateTimeFormat(state.lang === "es" ? "es-AR" : "en-US", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+  el.examsRows.replaceChildren(
+    ...report.exams.map((exam) => {
+      const row = document.createElement("tr");
+      const cells = [
+        [String(exam.id), ""],
+        [when.format(new Date(exam.started_at)), ""],
+        [t("examDrawn", exam.total, exam.planned), "num"],
+        [`${exam.correct} (${percent(exam.correct / exam.total)})`, "num"],
+      ];
+      for (const [text, className] of cells) {
+        const cell = document.createElement("td");
+        cell.textContent = text;
+        cell.className = className;
+        row.append(cell);
+      }
+      return row;
+    }),
+  );
+}
+
 /** Corre la cuadrícula de la página para que sus líneas sigan las del lienzo. */
 function alignPageGrid() {
   const box = el.padBox.getBoundingClientRect();
+  if (box.width === 0) return; // el lienzo está escondido (pestaña "Tu letra")
   const x = (((box.left + window.scrollX + 1.5 - 1) % SQ) + SQ) % SQ;
   const y = (((box.top + window.scrollY + 1.5 - 1) % SQ) + SQ) % SQ;
   document.body.style.setProperty("--grid-x", `${x}px`);
   document.body.style.setProperty("--grid-y", `${y}px`);
 }
 
+/** Enter, Escape, Ctrl+Z y las teclas del 0 al 9, según la pestaña. */
+function onKeyDown(event) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+    event.preventDefault();
+    undoStroke();
+    return;
+  }
+  if (event.key === "Escape") {
+    clearDrawing();
+    return;
+  }
+  // Sobre un botón o un link, Enter ya hace lo suyo: no se lo pisa (sería guardar dos veces).
+  const onControl = event.target.closest("button, a, summary, input, textarea, select");
+  if (event.ctrlKey || event.metaKey || event.altKey || onControl) return;
+  if (state.view === "exam" && event.key === "Enter") {
+    event.preventDefault();
+    submitTurn();
+  } else if (state.view === "draw" && !el.confirm.hidden && !el.confirmYes.disabled) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveDrawing(state.result.digit);
+    } else if (/^[0-9]$/.test(event.key) && Number(event.key) !== state.result.digit) {
+      event.preventDefault();
+      saveDrawing(Number(event.key));
+    }
+  }
+}
+
 function start() {
   buildBars();
+  buildDigitKeys();
   applyLanguage(pickLanguage());
   redrawPad();
   renderResult();
@@ -654,17 +1364,19 @@ function start() {
   el.pad.addEventListener("pointercancel", onPointerUp);
   el.undo.addEventListener("click", undoStroke);
   el.clear.addEventListener("click", clearDrawing);
+  el.confirmYes.addEventListener("click", () => state.result && saveDrawing(state.result.digit));
+  el.examStart.addEventListener("click", startExam);
+  el.examAgain.addEventListener("click", startExam);
+  el.examNext.addEventListener("click", submitTurn);
+  el.digitRows.addEventListener("pointerover", (event) => showTip(event.target.closest("li")));
+  el.digitRows.addEventListener("pointerleave", hideTip);
+  el.digitRows.addEventListener("focusin", (event) => showTip(event.target.closest("li")));
+  el.digitRows.addEventListener("focusout", hideTip);
   for (const button of document.querySelectorAll("[data-lang]")) {
     button.addEventListener("click", () => applyLanguage(button.dataset.lang));
   }
-  document.addEventListener("keydown", (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
-      event.preventDefault();
-      undoStroke();
-    } else if (event.key === "Escape") {
-      clearDrawing();
-    }
-  });
+  document.addEventListener("keydown", onKeyDown);
+  window.addEventListener("hashchange", () => showView(viewFromHash()));
   // Si cambia el tamaño (girar el celular, achicar la ventana), se redibuja todo a la medida.
   new ResizeObserver(() => {
     redrawPad();

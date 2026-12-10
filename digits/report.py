@@ -11,6 +11,7 @@ from matplotlib.text import Annotation
 from digits import theme
 from digits.benchmark import RaceResult
 from digits.race import RunResult
+from digits.text import decimal, thousands
 from digits.training import EpochStats
 
 BAR_HEIGHT = 0.34  # alto de cada barra, en "filas" (fina: el resto del renglón queda de aire)
@@ -25,21 +26,6 @@ def _pyplot():
     import matplotlib.pyplot as plt
 
     return plt
-
-
-def decimal(value: float, decimals: int = 1) -> str:
-    """Número con coma decimal, como se escribe acá: 5,9."""
-    return f"{value:.{decimals}f}".replace(".", ",")
-
-
-def thousands(count: int) -> str:
-    """Entero con punto de miles: 101.770."""
-    return f"{count:,}".replace(",", ".")
-
-
-def percent(fraction: float, decimals: int = 1) -> str:
-    """0.9876 → '98,8%'."""
-    return f"{decimal(fraction * 100, decimals)}%"
 
 
 def format_times(speedup: float) -> str:

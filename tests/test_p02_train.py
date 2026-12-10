@@ -101,3 +101,12 @@ def test_train_saves_where_out_says(fake_mnist):
     assert saved["config"]["model"] == "cnn"
     assert 0.0 <= saved["shifted_acc"] <= 1.0  # la app muestra los dos exámenes
     assert not Path("checkpoints/p02/cnn.pt").exists()
+
+
+def test_train_saves_digit_scores(fake_mnist):
+    # El acierto por número en el examen de MNIST: con él, la app compara tu letra número por
+    # número. El test de mentira tiene 20 de cada número: el promedio de los 10 da el total.
+    result = train.main([*QUICK, "--set", "model=cnn", "--out", "red.pt"], data=fake_mnist)
+    scores = torch.load(Path("red.pt"), weights_only=True)["test_acc_by_digit"]
+    assert len(scores) == 10 and all(0.0 <= score <= 1.0 for score in scores)
+    assert sum(scores) / 10 == pytest.approx(result.test_acc)

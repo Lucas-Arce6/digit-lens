@@ -191,3 +191,15 @@ def test_center_drawing_can_be_turned_off():
 def test_rejects_pen_ratio_out_of_range(raw):
     with pytest.raises(ValueError, match="pen_ratio"):
         Config.with_overrides([f"pen_ratio={raw}"])
+
+
+def test_stage5_exam_size():
+    # 10 de cada número: 100 dibujos, unos 10 minutos.
+    assert Config().exam_per_digit == 10
+    assert Config.with_overrides(["exam_per_digit=1"]).exam_per_digit == 1
+
+
+@pytest.mark.parametrize("raw", ["0", "51", "-3"])
+def test_rejects_exam_size_out_of_range(raw):
+    with pytest.raises(ValueError, match="exam_per_digit"):
+        Config.with_overrides([f"exam_per_digit={raw}"])

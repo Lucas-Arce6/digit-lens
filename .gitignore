@@ -9,3 +9,6 @@ __pycache__/
 data/
 checkpoints/
 runs/
+
+# Tus dibujos (la base de la etapa 5), esté donde esté: son tuyos, no van a git
+*.db

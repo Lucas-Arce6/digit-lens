@@ -23,6 +23,7 @@ MAX_BENCH_SIZE = 16384  # 3 planillas de 16384² números = 3,2 GB; la CPU ya ta
 # holgado en los 6 GB de la RTX 2060.
 MAX_POPULATION_NEURONS = 200 * 512
 PEN_RATIO_RANGE = (0.02, 0.5)  # más fino, el trazo desaparece al achicarlo; más grueso, un borrón
+MAX_EXAM_PER_DIGIT = 50  # 500 dibujos: más, y el cansancio empieza a medir más que tu letra
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,11 @@ class Config:
     # MNIST la tinta equivale a un trazo de 0,15 del alto (medido con la cantidad de tinta).
     pen_ratio: float = 0.15
 
+    # --- Etapa 5: el examen de tu letra ---
+    # Cuántas veces se pide cada número en un examen: 10 → 100 dibujos, unos 10 minutos. Con
+    # tan pocos, el acierto de cada número es aproximado (un error mueve 10 puntos).
+    exam_per_digit: int = 10
+
     def __post_init__(self) -> None:
         if self.device not in DEVICES:
             raise ValueError(
@@ -124,6 +130,11 @@ class Config:
             raise ValueError(
                 f'"pen_ratio" va de {low} (trazo finito) a {high} (trazo muy grueso), y llegó '
                 f"{self.pen_ratio}"
+            )
+        if not 1 <= self.exam_per_digit <= MAX_EXAM_PER_DIGIT:
+            raise ValueError(
+                f'"exam_per_digit" va de 1 a {MAX_EXAM_PER_DIGIT} dibujos por número, y llegó '
+                f"{self.exam_per_digit}"
             )
 
     def _check_evolution(self) -> None:

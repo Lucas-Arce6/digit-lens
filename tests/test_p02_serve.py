@@ -1,6 +1,7 @@
 """Tests de serve.py: arranca con la red del proyecto y frena limpio si algo falta."""
 
 import socket
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,7 +24,7 @@ def started(monkeypatch):
         calls.update(app=app, host=host, port=port)
 
     monkeypatch.setattr(serve.uvicorn, "run", fake_run)
-    monkeypatch.setattr(serve, "check_port_is_free", lambda port: None)
+    monkeypatch.setattr(serve, "check_port_is_free", lambda port, host="": None)
     return calls
 
 
@@ -72,3 +73,29 @@ def test_opens_the_browser(started, monkeypatch):
     monkeypatch.setattr(serve, "open_browser_soon", opened.append)
     serve.main(["--port", "8766"])
     assert opened == ["http://127.0.0.1:8766"]
+
+
+def test_drawings_go_where_db_says(started, capsys):
+    serve.main(["--no-browser", "--db", "otra/dibujos.db"])
+    assert Path("otra/dibujos.db").is_file()  # la base se crea sola, con su carpeta
+    assert TestClient(started["app"]).get("/api/model").json()["saving"] is True
+    assert "Dibujos guardados: 0, en otra/dibujos.db" in capsys.readouterr().out
+
+
+def test_default_db_is_in_data(started):
+    # Cada test corre en su carpeta temporal: la base de verdad nunca se toca.
+    serve.main(["--no-browser"])
+    assert Path("data/p02/drawings.db").is_file()
+
+
+def test_unopenable_db_exits_cleanly(started, tmp_path):
+    with pytest.raises(SystemExit) as error:
+        serve.main(["--no-browser", "--db", str(tmp_path)])  # una carpeta, no un archivo
+    assert "base de dibujos" in str(error.value)
+    assert not started
+
+
+def test_host_reaches_uvicorn(started):
+    # Adentro de Docker la app escucha en 0.0.0.0; la dirección para abrir sigue siendo la misma.
+    serve.main(["--no-browser", "--host", "0.0.0.0"])
+    assert started["host"] == "0.0.0.0"
