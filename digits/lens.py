@@ -12,6 +12,7 @@ La red corre en la CPU: con una sola imagen tarda milisegundos, la app arranca s
 GPU y es lo mismo que va a usar Docker en la etapa 5.
 """
 
+import hashlib
 import pickle
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,10 @@ from digits.preprocess import SIDE
 # dan IndexError, un diccionario sin "config" KeyError, una lista TypeError, unos pesos que no
 # encajan con su ficha RuntimeError.
 UNREADABLE = (pickle.UnpicklingError, EOFError, LookupError, TypeError, RuntimeError, OSError)
+# La red que viene con el proyecto (la de la app): la usan serve.py y rescore.py.
+SHIPPED_MODEL = Path(__file__).resolve().parents[1] / "models" / "cnn.pt"
+# La versión de una red: los primeros 12 caracteres de la huella (SHA-256) de su archivo.
+VERSION_LENGTH = 12
 # La red de la app tiene 16 y 32 lupitas. Una ficha que pide más de 512 está rota: armarla se
 # comería la memoria antes de fallar.
 MAX_CHANNELS = 512
@@ -47,10 +52,20 @@ class Look:
 class Lens:
     """La red convolucional de la app, lista para mirar dibujos."""
 
-    def __init__(self, model: CNN, test_acc: float | None, shifted_acc: float | None) -> None:
+    def __init__(
+        self,
+        model: CNN,
+        test_acc: float | None,
+        shifted_acc: float | None,
+        version: str = "",
+        test_acc_by_digit: list[float] | None = None,
+    ) -> None:
         self.model = model.eval()  # modo examen: no se corrige nada
         self.test_acc = test_acc
         self.shifted_acc = shifted_acc
+        # La huella del archivo: cada dibujo guardado anota con qué red se corrigió (etapa 5).
+        self.version = version
+        self.test_acc_by_digit = test_acc_by_digit  # el acierto de cada número en MNIST
 
     @classmethod
     def load(cls, path: Path) -> "Lens":
@@ -85,7 +100,13 @@ class Lens:
             raise
         except UNREADABLE as error:  # archivo roto, de otro programa o a medio guardar
             raise ValueError(f"No pude leer la red de {path.as_posix()}: {error!r}") from None
-        return cls(model, _score(saved.get("test_acc")), _score(saved.get("shifted_acc")))
+        return cls(
+            model,
+            _score(saved.get("test_acc")),
+            _score(saved.get("shifted_acc")),
+            version=fingerprint(path),
+            test_acc_by_digit=_digit_scores(saved.get("test_acc_by_digit")),
+        )
 
     def look(self, image: np.ndarray) -> Look:
         """Le muestra a la red un dibujo ya preparado (uint8 28×28) y devuelve lo que vio."""
@@ -119,14 +140,25 @@ class Lens:
         """La ficha de la red: qué es, cuántos números ajustables y cómo le fue en los exámenes."""
         return {
             "model": "cnn",
+            "version": self.version,
             "parameters": count_parameters(self.model),
             "test_acc": self.test_acc,
             "shifted_acc": self.shifted_acc,
+            "test_acc_by_digit": self.test_acc_by_digit,
             "layers": [
                 {"name": "conv1", "channels": self.model.conv1.out_channels, "side": SIDE},
                 {"name": "conv2", "channels": self.model.conv2.out_channels, "side": SIDE // 2},
             ],
         }
+
+
+def fingerprint(path: Path) -> str:
+    """La huella digital de un archivo: cambia si cambia un solo byte.
+
+    Es la "versión" de la red. Como la patente de un auto: dos archivos con la misma huella son la
+    misma red, esté en la compu o adentro de Docker.
+    """
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:VERSION_LENGTH]
 
 
 def _is_count(value: object) -> bool:
@@ -139,6 +171,14 @@ def _score(value: object) -> float | None:
     if isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1:
         return float(value)
     return None
+
+
+def _digit_scores(value: object) -> list[float] | None:
+    """Los 10 aciertos por número de la ficha, o None si no están completos y bien escritos."""
+    if not isinstance(value, list | tuple) or len(value) != 10:
+        return None
+    scores = [_score(score) for score in value]
+    return None if any(score is None for score in scores) else scores
 
 
 def _to_bytes(layer: torch.Tensor) -> np.ndarray:

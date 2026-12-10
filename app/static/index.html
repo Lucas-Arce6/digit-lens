@@ -22,8 +22,15 @@
       <p class="lead" data-i18n="lead">Una red neuronal convolucional adivina mientras dibujás. No hace falta apretar nada.</p>
     </header>
 
+    <!-- Las pestañas del cuaderno: solo aparecen si la app tiene dónde guardar (etapa 5). -->
+    <nav class="tabs" id="tabs" data-i18n-aria="tabsAria" aria-label="Partes de la app" hidden>
+      <a href="#dibujar" data-view="draw" data-i18n="tabDraw">Dibujar</a>
+      <a href="#examen" data-view="exam" data-i18n="tabExam">Examen</a>
+      <a href="#tu-letra" data-view="report" data-i18n="tabReport">Tu letra</a>
+    </nav>
+
     <main>
-      <section class="bench">
+      <section class="bench" id="bench">
         <figure class="panel panel-draw">
           <figcaption data-i18n="drawCaption">Tu dibujo</figcaption>
           <div class="pad" id="pad-box">
@@ -36,14 +43,14 @@
           </div>
         </figure>
 
-        <figure class="panel panel-seen">
+        <figure class="panel panel-seen" id="seen-panel">
           <figcaption data-i18n="seenCaption">Lo que ve la red</figcaption>
           <canvas id="seen" class="seen" role="img" data-i18n-aria="seenAria" aria-label="La imagen de 28 por 28 cuadraditos que recibe la red"></canvas>
           <p class="note" id="seen-note" data-i18n="seenNote">28 × 28 cuadraditos: tu número recortado, achicado y centrado como los de MNIST, con los que aprendió.</p>
           <p class="note note-warn" id="raw-note" data-i18n="rawNote" hidden>El preparado del dibujo está apagado (center_drawing=no): la red ve el lienzo entero, achicado tal cual.</p>
         </figure>
 
-        <section class="panel panel-answer" aria-labelledby="answer-title">
+        <section class="panel panel-answer" id="answer-panel" aria-labelledby="answer-title">
           <h2 id="answer-title" class="caption" data-i18n="answerCaption">Qué número cree que es</h2>
           <div class="verdict">
             <span class="verdict-digit" id="verdict-digit" aria-hidden="true"></span>
@@ -51,10 +58,114 @@
           </div>
           <ol class="bars" id="bars" data-i18n-aria="barsAria" aria-label="Confianza para cada número"></ol>
           <p class="note" data-i18n="barsNote">Cada cuadradito de una barra es un 10%.</p>
+
+          <!-- Etapa 5: confirmar o corregir, y el dibujo queda guardado con la respuesta correcta. -->
+          <div class="confirm" id="confirm" hidden>
+            <p class="confirm-ask" data-i18n="confirmAsk">¿Acertó?</p>
+            <button type="button" class="ink" id="confirm-yes"></button>
+            <p class="confirm-or" id="confirm-or" data-i18n="confirmNo">No, era el</p>
+            <div class="digit-keys" id="digit-keys" role="group" aria-labelledby="confirm-or"></div>
+            <p class="note" data-i18n="confirmKeys">Con el teclado: Enter si acertó, o la tecla del número que era.</p>
+          </div>
+          <p class="note save-status" id="save-status" hidden></p>
+        </section>
+
+        <!-- Etapa 5: el turno del examen. Sin barras ni grilla: no se ve qué dice la red. -->
+        <section class="panel panel-exam" id="exam-panel" aria-labelledby="exam-ask" hidden>
+          <h2 class="caption" id="exam-ask" data-i18n="examAsk">Dibujá un</h2>
+          <p class="exam-digit" id="exam-digit"></p>
+          <p class="exam-count" id="exam-count"></p>
+          <ol class="exam-progress" id="exam-progress" aria-hidden="true"></ol>
+          <button type="button" class="ink exam-next" id="exam-next" disabled></button>
+          <p class="note" id="exam-problem" role="alert" hidden></p>
+          <p class="note" data-i18n="examNote">No ves qué dice la red hasta el final: así el examen mide tu letra, y no cuánto la ayudás.</p>
         </section>
       </section>
 
-      <section class="inside" aria-labelledby="inside-title">
+      <section class="exam-sheet" id="exam-sheet" hidden>
+        <div id="exam-intro">
+          <h2 data-i18n="examIntroTitle">El examen de tu letra</h2>
+          <p id="exam-intro-text"></p>
+          <p data-i18n="examWhy">Mientras dura, no ves qué dice la red. Si la vieras fallar con tus 7, empezarías a dibujarlos distinto, y el examen mediría eso en vez de tu letra. La corrección aparece al final.</p>
+          <button type="button" class="ink" id="exam-start" data-i18n="examStart">Empezar el examen</button>
+          <p class="note" id="exam-intro-problem" role="alert" hidden></p>
+        </div>
+        <div id="exam-done" hidden>
+          <h2 id="exam-score"></h2>
+          <p class="note exam-done-note" data-i18n="examCorrectionNote">Cada casillero es un turno, en el orden en que dibujaste. En azul, los que leyó bien; en naranja y con un círculo, los que leyó mal, con lo que leyó arriba.</p>
+          <ol class="correction" id="correction"></ol>
+          <div class="actions">
+            <a href="#tu-letra" class="button ink" data-i18n="examSeeReport">Ver tu letra</a>
+            <button type="button" id="exam-again" data-i18n="examAgain">Hacer otro examen</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="report" id="report" aria-labelledby="report-title" hidden>
+        <h2 id="report-title" data-i18n="reportTitle">Tu letra contra MNIST</h2>
+        <p class="note" id="report-problem" role="alert" hidden></p>
+
+        <div id="report-empty" hidden>
+          <p id="report-empty-text"></p>
+          <a href="#examen" class="button ink" data-i18n="reportGoExam">Hacer el examen</a>
+        </div>
+
+        <div id="report-body" hidden>
+          <p class="report-lead" id="report-lead"></p>
+          <p class="note" id="report-small"></p>
+          <details class="sql"><summary data-i18n="sqlSummary">La consulta SQL</summary><pre><code data-sql="overall"></code></pre></details>
+
+          <div class="report-pair">
+          <div class="report-block">
+            <h3 data-i18n="byDigitTitle">Número por número</h3>
+            <p class="legend">
+              <span class="key key-mine" aria-hidden="true"></span><span data-i18n="legendMine">tu letra</span>
+              <span class="key key-mnist" aria-hidden="true"></span><span data-i18n="legendMnist">MNIST</span>
+            </p>
+            <div class="digit-chart">
+              <ol class="digit-rows" id="digit-rows"></ol>
+              <p class="tip" id="tip" role="tooltip" hidden></p>
+            </div>
+            <details class="sql"><summary data-i18n="sqlSummary">La consulta SQL</summary><pre><code data-sql="by_digit"></code></pre></details>
+          </div>
+
+          <div class="report-block">
+            <h3 data-i18n="confusionsTitle">Lo que más confunde</h3>
+            <ol class="confusions" id="confusions"></ol>
+            <details class="sql"><summary data-i18n="sqlSummary">La consulta SQL</summary><pre><code data-sql="confusions"></code></pre></details>
+            <h4 data-i18n="mistakesTitle">Los que leyó mal</h4>
+            <div class="mistakes" id="mistakes"></div>
+            <details class="sql"><summary data-i18n="sqlSummary">La consulta SQL</summary><pre><code data-sql="mistakes"></code></pre></details>
+          </div>
+          </div>
+
+          <div class="report-block">
+            <h3 data-i18n="examsTitle">Tus exámenes</h3>
+            <table class="exams">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="examsHeadExam">Examen</th>
+                  <th scope="col" data-i18n="examsHeadStarted">Empezó</th>
+                  <th scope="col" class="num" data-i18n="examsHeadDrawn">Dibujos</th>
+                  <th scope="col" class="num" data-i18n="examsHeadRead">Leyó bien</th>
+                </tr>
+              </thead>
+              <tbody id="exams-rows"></tbody>
+            </table>
+            <details class="sql"><summary data-i18n="sqlSummary">La consulta SQL</summary><pre><code data-sql="exams"></code></pre></details>
+          </div>
+
+          <div class="report-block">
+            <h3 data-i18n="freeTitle">Y el modo libre</h3>
+            <p id="free-line"></p>
+            <details class="sql"><summary data-i18n="sqlSummary">La consulta SQL</summary><pre><code data-sql="free"></code></pre></details>
+          </div>
+
+          <p class="note report-setup" id="report-setup"></p>
+        </div>
+      </section>
+
+      <section class="inside" id="inside" aria-labelledby="inside-title">
         <h2 id="inside-title" data-i18n="insideTitle">Por dentro: las lupitas</h2>
         <p class="inside-lead" data-i18n="insideLead">Entre la grilla y la respuesta, la red pasa tu número por dos capas de lupitas. Cada lupita busca un rasgo y se enciende (más tinta) donde lo encuentra.</p>
 

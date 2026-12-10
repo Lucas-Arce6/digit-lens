@@ -183,3 +183,41 @@ def test_shipped_model_reads_simple_drawings(digit, strokes):
     look = Lens.load(SHIPPED).look(prepare_strokes(strokes, 280, 280, Config()))
     assert look.digit == digit
     assert look.confidences[digit] > 0.5
+
+
+# --- Etapa 5: la ficha de la red para el boletín ----------------------------------------------
+
+
+def test_version_is_the_file_fingerprint(tiny, tmp_path):
+    # La versión es la huella del archivo: la misma red da la misma versión (en la compu y en
+    # Docker), y otra red da otra. Así el boletín no mezcla dibujos corregidos por redes distintas.
+    version = Lens.load(tiny).version
+    assert len(version) == 12 and set(version) <= set("0123456789abcdef")
+    assert Lens.load(tiny).version == version
+    torch.manual_seed(1)
+    cfg = Config(model="cnn", conv1_channels=4, conv2_channels=6)
+    other = save_network(CNN(4, 6), cfg, tmp_path / "other.pt")
+    assert Lens.load(other).version != version
+    assert Lens.load(tiny).describe()["version"] == version
+
+
+def test_describe_has_digit_scores(tiny, tmp_path):
+    assert Lens.load(tiny).describe()["test_acc_by_digit"] is None  # su ficha no los trae
+    saved = torch.load(tiny, weights_only=True)
+    scores = [0.9 + digit / 100 for digit in range(10)]
+    torch.save({**saved, "test_acc_by_digit": scores}, tmp_path / "scored.pt")
+    info = Lens.load(tmp_path / "scored.pt").describe()
+    assert info["test_acc_by_digit"] == pytest.approx(scores)
+
+
+@pytest.mark.parametrize("scores", [[2.0] * 10, [0.9] * 9, "noventa", [None] * 10])
+def test_broken_digit_scores_are_unknown(tiny, tmp_path, scores):
+    saved = torch.load(tiny, weights_only=True)
+    torch.save({**saved, "test_acc_by_digit": scores}, tmp_path / "broken.pt")
+    assert Lens.load(tmp_path / "broken.pt").describe()["test_acc_by_digit"] is None
+
+
+def test_shipped_model_knows_each_digit():
+    # La red de la app trae su acierto por número en MNIST: contra eso se compara tu letra.
+    scores = Lens.load(SHIPPED).describe()["test_acc_by_digit"]
+    assert len(scores) == 10 and min(scores) > 0.97

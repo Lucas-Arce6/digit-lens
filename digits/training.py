@@ -100,6 +100,20 @@ def evaluate(
     return loss_sum / len(split), correct / len(split), torch.cat(predictions)
 
 
+def accuracy_by_digit(predictions: torch.Tensor, labels: torch.Tensor) -> list[float | None]:
+    """El acierto de cada número por separado: de los 7 del examen, ¿qué parte leyó como 7?
+
+    Diez números de 0 a 1 (None para un número que no aparece). El acierto total puede ser 99% y
+    esconder un número flojo: acá se ve cuál.
+    """
+    predictions, labels = predictions.cpu(), labels.cpu()
+    scores: list[float | None] = []
+    for digit in range(10):
+        mine = labels == digit
+        scores.append((predictions[mine] == digit).float().mean().item() if mine.any() else None)
+    return scores
+
+
 def correction_step(
     model: nn.Module,
     x: torch.Tensor,

@@ -11,21 +11,30 @@ hacer el trabajo. Acá el trabajo lo hacen dos piezas en Python, que no saben na
   28×28 que vio la red y dónde se encendió cada lupita.
 - `GET /docs`: la documentación que arma FastAPI sola (se puede probar la API desde ahí).
 
+Etapa 5, solo si la app tiene una base (`Store`) donde guardar:
+- `POST /api/drawings`: guarda un dibujo del modo libre con la respuesta correcta.
+- `POST /api/exams`, `GET /api/exams/{id}` y `POST /api/exams/{id}/answers`: el modo examen.
+  Mientras dura, la API no dice qué leyó la red; la corrección llega con el último dibujo.
+- `GET /api/report`: el boletín "tu letra contra MNIST", con las consultas SQL que lo arman.
+
 Las imágenes viajan como bytes de 0 a 255 en base64 (texto que lleva bytes): las 48 lupitas son
 18.816 números, unos 25 KB así contra unos 65 KB como lista de números.
 """
 
 import base64
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
+from fastapi import Path as InPath
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from digits.config import Config
-from digits.lens import Lens
+from digits.db import REPORT_SQL, Exam, ExamConflict, Setup, Store, UnknownExam, exam_plan
+from digits.lens import Lens, Look
 from digits.preprocess import EmptyDrawing, prepare_strokes
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -82,13 +91,115 @@ class Prediction(BaseModel):
 
 class ModelInfo(BaseModel):
     model: str
+    version: str  # la huella del archivo de la red: con ella se guarda cada dibujo
     parameters: int
     test_acc: float | None
     shifted_acc: float | None
+    test_acc_by_digit: list[float] | None  # el acierto de cada número en MNIST
     layers: list[LayerInfo]
     kernels: list[list[list[float]]]  # qué busca cada lupita de la capa 1: 3×3, de -1 a 1
     center_drawing: bool
     pen_ratio: float
+    saving: bool  # ¿hay una base donde guardar? (la demo online no guarda)
+    exam_per_digit: int
+
+
+# --- Etapa 5: guardar ---------------------------------------------------------------------------
+Digit = Annotated[int, Field(ge=0, le=9)]
+# El número de un examen, en la dirección (/api/exams/7). SQLite no guarda enteros más grandes que
+# 2^63 - 1: uno más grande es un pedido mal hecho (422), y no un error del servidor (500).
+ExamId = Annotated[int, InPath(ge=1, le=2**63 - 1)]
+
+
+class SaveDrawing(BaseModel):
+    """Un dibujo del modo libre con la respuesta correcta: "acertó" o "no, era el 3"."""
+
+    truth: Digit
+    drawing: Drawing
+
+
+class Saved(BaseModel):
+    id: int
+    digit: int  # lo que dijo la red
+    count: int  # dibujos guardados en total
+
+
+class ExamAnswer(BaseModel):
+    """El dibujo de un turno del examen. `position` es el turno que estaba mirando la página."""
+
+    position: int = Field(ge=0)
+    drawing: Drawing
+
+
+class ExamTurn(BaseModel):
+    asked: int  # el número que pidió la página
+    said: int  # el que leyó la red
+
+
+class ExamState(BaseModel):
+    id: int
+    size: int  # cuántos dibujos tiene
+    answered: int  # cuántos ya están dibujados
+    asked: int | None  # el número que toca dibujar ahora
+    done: bool
+    results: list[ExamTurn] | None  # la corrección: solo cuando terminó
+
+
+class SetupInfo(BaseModel):
+    model: str
+    center_drawing: bool
+    pen_ratio: float
+
+
+class Mnist(BaseModel):
+    acc: float | None
+    by_digit: list[float] | None
+
+
+class DigitScore(BaseModel):
+    digit: int
+    total: int
+    correct: int
+
+
+class Confusion(BaseModel):
+    truth: int
+    predicted: int
+    times: int
+
+
+class Mistake(BaseModel):
+    id: int
+    truth: int
+    predicted: int
+    confidence: float
+    image: str  # base64 de 28 × 28 bytes
+
+
+class ExamScore(BaseModel):
+    id: int
+    started_at: str
+    total: int
+    correct: int
+    planned: int
+
+
+class FreeScore(BaseModel):
+    total: int
+    correct: int
+
+
+class Report(BaseModel):
+    setup: SetupInfo
+    mnist: Mnist
+    total: int
+    correct: int
+    by_digit: list[DigitScore]
+    confusions: list[Confusion]
+    mistakes: list[Mistake]
+    exams: list[ExamScore]
+    free: FreeScore
+    sql: dict[str, str]  # las consultas que arman cada parte, tal cual
 
 
 def to_base64(array: np.ndarray) -> str:
@@ -96,8 +207,12 @@ def to_base64(array: np.ndarray) -> str:
     return base64.b64encode(np.ascontiguousarray(array, dtype=np.uint8).tobytes()).decode("ascii")
 
 
-def create_app(lens: Lens, cfg: Config) -> FastAPI:
-    """Arma la app con una red ya cargada y las perillas de `cfg`."""
+def create_app(lens: Lens, cfg: Config, store: Store | None = None) -> FastAPI:
+    """Arma la app con una red ya cargada y las perillas de `cfg`.
+
+    Con `store` (la base), suma las rutas para guardar dibujos, el examen y el boletín. Sin
+    base, es la app de la etapa 4 tal cual: no guarda nada.
+    """
     app = FastAPI(
         title="digit-lens",
         summary="Draw a digit and see what a convolutional neural network sees.",
@@ -107,8 +222,18 @@ def create_app(lens: Lens, cfg: Config) -> FastAPI:
         kernels=lens.kernels().tolist(),
         center_drawing=cfg.center_drawing,
         pen_ratio=cfg.pen_ratio,
+        saving=store is not None,
+        exam_per_digit=cfg.exam_per_digit,
     )
     layer_infos = [layer.model_dump() for layer in info.layers]
+
+    def look_at(drawing: Drawing) -> Look:
+        """Prepara el dibujo y se lo muestra a la red. Vacío: 422, "empty drawing"."""
+        try:
+            image = prepare_strokes(drawing.strokes, drawing.width, drawing.height, cfg)
+        except EmptyDrawing:
+            raise HTTPException(status_code=422, detail="empty drawing") from None
+        return lens.look(image)
 
     @app.get("/api/model")
     def model_info() -> ModelInfo:
@@ -118,11 +243,7 @@ def create_app(lens: Lens, cfg: Config) -> FastAPI:
     # red piensa, el mostrador sigue atendiendo.
     @app.post("/api/predict")
     def predict(drawing: Drawing) -> Prediction:
-        try:
-            image = prepare_strokes(drawing.strokes, drawing.width, drawing.height, cfg)
-        except EmptyDrawing:
-            raise HTTPException(status_code=422, detail="empty drawing") from None
-        look = lens.look(image)
+        look = look_at(drawing)
         layers = [
             Layer(**layer, data=to_base64(maps))
             for layer, maps in zip(layer_infos, look.maps, strict=True)
@@ -134,6 +255,95 @@ def create_app(lens: Lens, cfg: Config) -> FastAPI:
             layers=layers,
         )
 
+    if store is not None:
+        _add_saving_routes(app, lens, cfg, store, look_at)
+
     # La página va al final: lo que no es /api ni /docs, lo busca en static/ (index.html en /).
     app.mount("/", StaticFiles(directory=STATIC, html=True), name="page")
     return app
+
+
+def _add_saving_routes(app: FastAPI, lens: Lens, cfg: Config, store: Store, look_at) -> None:
+    """Las rutas de la etapa 5: guardar, el examen y el boletín. Solo hablan con `store`."""
+    # Cada dibujo se guarda con la red y las perillas que lo corrigieron.
+    setup = Setup(model=lens.version, center_drawing=cfg.center_drawing, pen_ratio=cfg.pen_ratio)
+
+    def exam_state(exam: Exam) -> ExamState:
+        results = None
+        if exam.done:  # la corrección, recién al final
+            results = [ExamTurn(asked=a, said=s) for a, s in store.exam_results(exam.id)]
+        return ExamState(
+            id=exam.id,
+            size=len(exam.plan),
+            answered=exam.answered,
+            asked=exam.asked,
+            done=exam.done,
+            results=results,
+        )
+
+    def find_exam(exam_id: int) -> Exam:
+        try:
+            return store.exam(exam_id)
+        except UnknownExam as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+
+    @app.post("/api/drawings")
+    def save_drawing(body: SaveDrawing) -> Saved:
+        look = look_at(body.drawing)
+        drawing_id = store.save_drawing(
+            truth=body.truth,
+            predicted=look.digit,
+            confidence=float(look.confidences[look.digit]),
+            image=look.image,
+            strokes=body.drawing.model_dump_json(),
+            setup=setup,
+        )
+        return Saved(id=drawing_id, digit=look.digit, count=store.count())
+
+    @app.post("/api/exams")
+    def start_exam() -> ExamState:
+        # Un orden nuevo en cada examen, repetible: la semilla y cuántos exámenes hubo antes.
+        rng = np.random.default_rng([cfg.seed, store.exams_started()])
+        return exam_state(store.start_exam(exam_plan(cfg.exam_per_digit, rng)))
+
+    @app.get("/api/exams/{exam_id}")
+    def get_exam(exam_id: ExamId) -> ExamState:
+        return exam_state(find_exam(exam_id))
+
+    @app.post("/api/exams/{exam_id}/answers")
+    def answer_exam(exam_id: ExamId, body: ExamAnswer) -> ExamState:
+        find_exam(exam_id)  # 404 antes de hacer pensar a la red
+        look = look_at(body.drawing)
+        try:
+            exam = store.answer_exam(
+                exam_id,
+                body.position,
+                predicted=look.digit,
+                confidence=float(look.confidences[look.digit]),
+                image=look.image,
+                strokes=body.drawing.model_dump_json(),
+                setup=setup,
+            )
+        except ExamConflict as error:
+            raise HTTPException(status_code=409, detail=str(error)) from None
+        return exam_state(exam)
+
+    @app.get("/api/report")
+    def get_report() -> Report:
+        result = store.report(setup)
+        return Report(
+            setup=SetupInfo(**asdict(setup)),
+            mnist=Mnist(acc=lens.test_acc, by_digit=lens.test_acc_by_digit),
+            total=result.total,
+            correct=result.correct,
+            by_digit=[DigitScore(**asdict(score)) for score in result.by_digit],
+            confusions=[Confusion(**asdict(confusion)) for confusion in result.confusions],
+            mistakes=[
+                # La grilla viaja como las de /api/predict: 784 bytes en base64.
+                Mistake(**{**asdict(mistake), "image": base64.b64encode(mistake.image).decode()})
+                for mistake in result.mistakes
+            ],
+            exams=[ExamScore(**asdict(exam)) for exam in result.exams],
+            free=FreeScore(total=result.free_total, correct=result.free_correct),
+            sql=REPORT_SQL,
+        )
