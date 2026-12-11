@@ -103,6 +103,12 @@ with a gradient scaler.
 
 ### Your handwriting against MNIST
 
+I took the blind test myself: 100 digits, 10 of each, without seeing what the network said.
+It read **88%** of my handwriting, against 99.15% on MNIST. Its weak spot is my 1s (6 of 10): I
+write them with a long flag on top, as is common in Argentina, and it read three of them as 7s,
+one at 100% confidence. MNIST was written in the United States, where a 1 is mostly a single
+straight stroke. Finding that kind of gap is what the test is for.
+
 ![The report: accuracy per digit with the MNIST reference, the most common confusions, the misread drawings, and the SQL query behind each block](docs/etapa5-tu-letra.png)
 
 *The report, from a test exam with synthetic strokes (the interface is in Spanish here: I'm from
@@ -202,7 +208,8 @@ peor que adivinar. Y comparé la evolución del proyecto anterior (los autos) co
 atrás la evolución (6 veces más errores con 512 neuronas).
 
 En tu compu, la app tiene además un examen de 100 números a ciegas que compara tu letra con
-MNIST, con los dibujos guardados en SQLite y el boletín armado con consultas SQL escritas a
+MNIST (con la mía acierta el 88%: mis 1, con la bandera arriba como se escriben acá, los lee como
+7), con los dibujos guardados en SQLite y el boletín armado con consultas SQL escritas a
 mano. Corre también en Docker. La demo online tiene la página en GitHub Pages y la API (FastAPI)
 en Render gratis, que se duerme: la página avisa mientras despierta.
 
