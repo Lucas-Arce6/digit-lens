@@ -13,10 +13,17 @@ neural_networks, con el .venv activado:
     python proyectos/p02_numeros/evolve.py                                  # ~3 minutos
     python proyectos/p02_numeros/evolve.py --set race_sizes=8,128 --set race_seconds=10
     python proyectos/p02_numeros/evolve.py --set mutation_strength=0.3      # la de los autos
+    python proyectos/p02_numeros/evolve.py --lang en                        # gráfico en inglés
+
+Para volver a dibujar el gráfico de una carrera ya corrida, sin entrenar (etapa 6: el del
+README, en inglés):
+
+    python proyectos/p02_numeros/evolve.py --redraw runs/p02/evolucion --lang en
 """
 
 import argparse
 import csv
+import math
 from dataclasses import asdict, fields
 from pathlib import Path
 
@@ -25,7 +32,7 @@ import torch
 from digits.config import Config
 from digits.data import DATA_DIR, load_mnist
 from digits.device import pick_device
-from digits.race import RUNNERS, RunResult, run_race, warm_up
+from digits.race import RUNNERS, RacePoint, RunResult, run_race, warm_up
 from digits.report import METHOD_NAMES, more_errors, save_evolution_chart
 from digits.text import decimal, percent, thousands
 
@@ -115,6 +122,59 @@ def save_summary(results: list[RunResult], path: Path) -> None:
             writer.writerow(row)
 
 
+def load_results(folder: Path) -> list[RunResult]:
+    """Una carrera guardada (resumen.csv y carrera.csv) → las corridas, como las dejó `main`."""
+    points: dict[tuple[str, int], list[RacePoint]] = {}
+    with (folder / "carrera.csv").open(newline="", encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            key = (row["method"], int(row["hidden_size"]))
+            points.setdefault(key, []).append(
+                RacePoint(seconds=float(row["seconds"]), val_acc=float(row["val_acc"]))
+            )
+    results = []
+    with (folder / "resumen.csv").open(newline="", encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            results.append(
+                RunResult(
+                    method=row["method"],
+                    hidden_size=int(row["hidden_size"]),
+                    n_weights=int(row["n_weights"]),
+                    points=points[(row["method"], int(row["hidden_size"]))],
+                    steps=int(row["steps"]),
+                    images_seen=int(row["images_seen"]),
+                    seconds=float(row["seconds"]),
+                    best_val_acc=float(row["best_val_acc"]),
+                    test_acc=float(row["test_acc"]),
+                )
+            )
+    return results
+
+
+def chart_name(lang: str) -> str:
+    """carrera.png en castellano, carrera-en.png en inglés."""
+    return "carrera.png" if lang == "es" else f"carrera-{lang}.png"
+
+
+def redraw(folder: Path, lang: str) -> Path:
+    """Vuelve a dibujar el gráfico de una carrera guardada, sin entrenar."""
+    try:
+        results = load_results(folder)
+    except (OSError, KeyError, ValueError) as error:
+        raise SystemExit(
+            f"\nNo pude leer la carrera de {folder.as_posix()}: {error}. Tiene que tener el "
+            "resumen.csv y el carrera.csv que deja evolve.py"
+        ) from None
+    if not results:
+        raise SystemExit(f"\nLa carrera de {folder.as_posix()} está vacía")
+    # El reloj de la carrera: la corrida más larga, sin lo que se pasó del último paso (cada corrida
+    # termina un poquito después del límite: 20,0028 s → 20,0).
+    seconds = math.floor(max(r.seconds for r in results) * 10) / 10
+    path = folder / chart_name(lang)
+    save_evolution_chart(results, path, seconds, lang)
+    print(f"Gráfico de {len(results)} corridas en {path.as_posix()}")
+    return path
+
+
 def main(argv: list[str] | None = None, data=None) -> list[RunResult]:
     parser = argparse.ArgumentParser(description="Evolución contra corregir errores (etapa 3).")
     parser.add_argument(
@@ -124,7 +184,19 @@ def main(argv: list[str] | None = None, data=None) -> list[RunResult]:
         metavar="perilla=valor",
         help="cambiar una perilla de Config, por ejemplo --set race_seconds=10",
     )
+    parser.add_argument(
+        "--lang", choices=("es", "en"), default="es", help="idioma del gráfico (es)"
+    )
+    parser.add_argument(
+        "--redraw",
+        type=Path,
+        metavar="CARPETA",
+        help="solo volver a dibujar el gráfico de una carrera guardada (no entrena)",
+    )
     args = parser.parse_args(argv)
+    if args.redraw is not None:
+        redraw(args.redraw, args.lang)
+        return load_results(args.redraw)
     try:
         cfg = Config.with_overrides(args.set)
         device = pick_device(cfg.device)  # si pediste la GPU y no hay, frena acá con el porqué
@@ -151,7 +223,9 @@ def main(argv: list[str] | None = None, data=None) -> list[RunResult]:
                 print_row_end(results[-1])
                 del runner
                 save_points(results, RUNS / "carrera.csv")
-                save_evolution_chart(results, RUNS / "carrera.png", cfg.race_seconds)
+                save_evolution_chart(
+                    results, RUNS / chart_name(args.lang), cfg.race_seconds, args.lang
+                )
             if device.type == "cuda":
                 # 200 redes de 512 neuronas ocupan 2 GB: se devuelven antes del tamaño que sigue
                 # (después del calentamiento de ese tamaño, nunca con el reloj corriendo).
@@ -166,7 +240,7 @@ def main(argv: list[str] | None = None, data=None) -> list[RunResult]:
     print_verdict(results, cfg)
     print(
         f"\nGuardado en {RUNS.as_posix()}/ (carrera.csv con los simulacros, resumen.csv y el "
-        "gráfico carrera.png)"
+        f"gráfico {chart_name(args.lang)})"
     )
     return results
 

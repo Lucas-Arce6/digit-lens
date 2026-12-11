@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>digit-lens</title>
   <meta name="description" content="Dibujá un número y mirá cómo lo ve una red neuronal convolucional.">
+  <!-- Dónde está la API. Vacío: en el mismo lugar que la página (serve.py). build_page.py
+       escribe acá la dirección de Render para la demo online, que vive en GitHub Pages. -->
+  <meta name="digit-lens-api" content="">
   <link rel="preload" href="fonts/recursive-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -58,6 +61,7 @@
           </div>
           <ol class="bars" id="bars" data-i18n-aria="barsAria" aria-label="Confianza para cada número"></ol>
           <p class="note" data-i18n="barsNote">Cada cuadradito de una barra es un 10%.</p>
+          <p class="note" id="wake-note" data-i18n="wakeNote" hidden>El servidor gratis se duerme después de 15 minutos sin visitas.</p>
 
           <!-- Etapa 5: confirmar o corregir, y el dibujo queda guardado con la respuesta correcta. -->
           <div class="confirm" id="confirm" hidden>
@@ -187,7 +191,8 @@
 
     <footer class="colophon">
       <p id="about"></p>
-      <p><a href="/docs" data-i18n="apiLink">La API, documentada por FastAPI</a></p>
+      <p id="demo-note" hidden></p>
+      <p><a href="/docs" id="api-link" data-i18n="apiLink">La API, documentada por FastAPI</a></p>
     </footer>
   </div>
   <p class="sr-only" id="announce" aria-live="polite"></p>

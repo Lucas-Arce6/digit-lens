@@ -32,6 +32,16 @@ def test_docker_uses_the_same_versions():
         assert base(version) == base(local[name]), f"{name}: {version} contra {local[name]}"
 
 
+def test_ci_uses_the_same_versions():
+    # Los tests en GitHub (etapa 6): todo lo de requirements.txt, con PyTorch solo CPU.
+    ci = pins(ROOT / "requirements-ci.txt")
+    local = pins(ROOT / "requirements.txt")
+    assert ci.keys() == local.keys()
+    for name, version in ci.items():
+        assert base(version) == base(local[name]), f"{name}: {version} contra {local[name]}"
+    assert ci["torch"].endswith("+cpu") and ci["torchvision"].endswith("+cpu")
+
+
 def test_docker_torch_is_cpu_only():
     text = (ROOT / "requirements-docker.txt").read_text(encoding="utf-8")
     assert pins(ROOT / "requirements-docker.txt")["torch"].endswith("+cpu")
@@ -84,6 +94,12 @@ def test_the_app_does_not_need_training_libraries():
     for program in ("serve.py", "rescore.py", "query.py"):
         loaded = loaded_at_start(ROOT / program, set())
         assert not loaded & {"matplotlib", "torchvision"}, program
+
+
+def test_the_page_builder_needs_nothing_installed():
+    # GitHub arma la página de la demo con Python pelado, sin pip install.
+    loaded = loaded_at_start(ROOT / "build_page.py", set())
+    assert not loaded & (APP_PACKAGES | {"PIL", "matplotlib", "torchvision"})
 
 
 def test_the_image_runs_as_a_normal_user_and_keeps_drawings_in_a_volume():

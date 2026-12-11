@@ -11,6 +11,10 @@ hacer el trabajo. Acá el trabajo lo hacen dos piezas en Python, que no saben na
   28×28 que vio la red y dónde se encendió cada lupita.
 - `GET /docs`: la documentación que arma FastAPI sola (se puede probar la API desde ahí).
 
+Etapa 6, la demo online: la página puede vivir en otro sitio (GitHub Pages) y hablarle a esta
+API desde allá. El navegador solo lo permite si la API lo dice (CORS): `allow_origins` es la
+lista de páginas que pueden. Es el portero con la lista de invitados: el que no está, no pasa.
+
 Etapa 5, solo si la app tiene una base (`Store`) donde guardar:
 - `POST /api/drawings`: guarda un dibujo del modo libre con la respuesta correcta.
 - `POST /api/exams`, `GET /api/exams/{id}` y `POST /api/exams/{id}/answers`: el modo examen.
@@ -22,6 +26,7 @@ Las imágenes viajan como bytes de 0 a 255 en base64 (texto que lleva bytes): la
 """
 
 import base64
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
@@ -29,6 +34,7 @@ from typing import Annotated
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi import Path as InPath
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -207,16 +213,30 @@ def to_base64(array: np.ndarray) -> str:
     return base64.b64encode(np.ascontiguousarray(array, dtype=np.uint8).tobytes()).decode("ascii")
 
 
-def create_app(lens: Lens, cfg: Config, store: Store | None = None) -> FastAPI:
+def create_app(
+    lens: Lens,
+    cfg: Config,
+    store: Store | None = None,
+    allow_origins: Sequence[str] = (),
+) -> FastAPI:
     """Arma la app con una red ya cargada y las perillas de `cfg`.
 
     Con `store` (la base), suma las rutas para guardar dibujos, el examen y el boletín. Sin
-    base, es la app de la etapa 4 tal cual: no guarda nada.
+    base, es la app de la etapa 4 tal cual: no guarda nada. `allow_origins`: las páginas de
+    otros sitios que pueden usar la API (la de GitHub Pages, en la demo online).
     """
     app = FastAPI(
         title="digit-lens",
         summary="Draw a digit and see what a convolutional neural network sees.",
     )
+    if allow_origins:
+        # Solo lo que usa la página: leer (GET), mandar dibujos (POST) en JSON. Sin cookies.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(allow_origins),
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type"],
+        )
     info = ModelInfo(
         **lens.describe(),
         kernels=lens.kernels().tolist(),
