@@ -395,27 +395,71 @@ def save_neurons_gallery(weights: torch.Tensor, path: Path, count: int = 24) -> 
 METHOD_NAMES = {"backprop": "corregir errores", "evolution": "evolución"}
 METHOD_COLORS = {"backprop": theme.BACKPROP, "evolution": theme.EVOLUTION}
 
+# Los textos del gráfico de la etapa 3, en castellano y en inglés (el del README, etapa 6).
+EVOLUTION_TEXTS = {
+    "es": {
+        "title": "La misma red, {seconds} segundos de GPU: corregir errores contra evolución",
+        "subtitle": "Acierto en validación (dibujos que no practicó) mientras aprende. De "
+        "izquierda a derecha, redes más grandes",
+        "backprop": "corregir errores",
+        "evolution": "evolución",
+        "panel": "{size} neuronas · {weights} números",
+        "x": "segundos de GPU",
+        "verdict": "examen: la evolución hace\n{more}",
+        "more": "{ratio} veces más errores",
+        "fewer": "menos errores",
+        "none": "errores, contra ninguno",
+    },
+    "en": {
+        "title": "Same network, {seconds} seconds of GPU: backpropagation vs. evolution",
+        "subtitle": "Validation accuracy (digits it never trained on) while it learns. Left to "
+        "right, bigger networks",
+        "backprop": "backpropagation",
+        "evolution": "evolution",
+        "panel": "{size} neurons · {weights} weights",
+        "x": "seconds of GPU",
+        "verdict": "test set: evolution makes\n{more}",
+        "more": "{ratio}× more errors",
+        "fewer": "fewer errors",
+        "none": "errors, against none",
+    },
+}
 
-def more_errors(backprop_acc: float, evolution_acc: float) -> str:
+
+def _decimal(value: float, decimals: int, lang: str) -> str:
+    """5,9 en castellano; 5.9 en inglés."""
+    return decimal(value, decimals) if lang == "es" else f"{value:.{decimals}f}"
+
+
+def _thousands(count: int, lang: str) -> str:
+    """101.770 en castellano; 101,770 en inglés."""
+    return thousands(count) if lang == "es" else f"{count:,}"
+
+
+def more_errors(backprop_acc: float, evolution_acc: float, lang: str = "es") -> str:
     """Cuántos errores hace la evolución al lado de corregir errores: '6 veces más errores'."""
+    texts = EVOLUTION_TEXTS[lang]
     backprop_errors, evolution_errors = 1 - backprop_acc, 1 - evolution_acc
     if backprop_errors <= 0:
-        return "errores, contra ninguno"
+        return texts["none"]
     ratio = evolution_errors / backprop_errors
     if ratio < 1:
-        return "menos errores"
-    text = f"{ratio:.0f}" if ratio >= 3.95 else decimal(ratio)
-    return f"{text} veces más errores"
+        return texts["fewer"]
+    text = f"{ratio:.0f}" if ratio >= 3.95 else _decimal(ratio, 1, lang)
+    return texts["more"].format(ratio=text)
 
 
-def save_evolution_chart(results: list[RunResult], path: Path, seconds: float) -> None:
+def save_evolution_chart(
+    results: list[RunResult], path: Path, seconds: float, lang: str = "es"
+) -> None:
     """Un panel por tamaño de red: el acierto en validación contra los segundos de GPU.
 
     En cada panel corren las dos formas de aprender con la misma red y el mismo reloj. De
     izquierda a derecha la red crece: si la distancia entre las dos líneas se abre, la
     evolución se queda más atrás cuanto más grande es la red. Todos los paneles comparten el
-    eje del acierto (de 0 a 100%), para comparar alturas de un vistazo.
+    eje del acierto (de 0 a 100%), para comparar alturas de un vistazo. `lang`: "es" o "en".
     """
+    texts = EVOLUTION_TEXTS[lang]
     plt = _pyplot()
     sizes = sorted({r.hidden_size for r in results})
     fig, axes = plt.subplots(
@@ -426,7 +470,7 @@ def save_evolution_chart(results: list[RunResult], path: Path, seconds: float) -
     fig.text(
         0.02,
         0.95,
-        f"La misma red, {decimal(seconds, 0)} segundos de GPU: corregir errores contra evolución",
+        texts["title"].format(seconds=_decimal(seconds, 0, lang)),
         color=theme.INK,
         fontsize=13,
         va="top",
@@ -434,14 +478,13 @@ def save_evolution_chart(results: list[RunResult], path: Path, seconds: float) -
     fig.text(
         0.02,
         0.885,
-        "Acierto en validación (dibujos que no practicó) mientras aprende. De izquierda a "
-        "derecha, redes más grandes",
+        texts["subtitle"],
         color=theme.INK_SOFT,
         fontsize=9.5,
         va="top",
     )
     handles = [
-        Line2D([], [], color=METHOD_COLORS[m], linewidth=LINE_WIDTH, label=METHOD_NAMES[m])
+        Line2D([], [], color=METHOD_COLORS[m], linewidth=LINE_WIDTH, label=texts[m])
         for m in ("backprop", "evolution")
     ]
     fig.legend(
@@ -462,7 +505,7 @@ def save_evolution_chart(results: list[RunResult], path: Path, seconds: float) -
         runs = {r.method: r for r in results if r.hidden_size == size}
         weights = next(iter(runs.values())).n_weights
         ax.set_title(
-            f"{size} neuronas · {thousands(weights)} números",
+            texts["panel"].format(size=size, weights=_thousands(weights, lang)),
             color=theme.INK,
             fontsize=10,
             loc="left",
@@ -487,7 +530,7 @@ def save_evolution_chart(results: list[RunResult], path: Path, seconds: float) -
                 markeredgewidth=1.5,
             )
             ax.annotate(
-                f"{decimal(y[-1])}%",
+                f"{_decimal(y[-1], 1, lang)}%",
                 (x[-1], y[-1]),
                 xytext=(6, 0),
                 textcoords="offset points",
@@ -498,14 +541,15 @@ def save_evolution_chart(results: list[RunResult], path: Path, seconds: float) -
             )
         ax.set_xlim(0, seconds)
         ax.set_ylim(0, 100)
-        ax.set_xlabel("segundos de GPU", color=theme.INK_SOFT, fontsize=9)
+        ax.set_xlabel(texts["x"], color=theme.INK_SOFT, fontsize=9)
         ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
         if len(runs) == 2:  # el veredicto del examen final, abajo a la derecha del panel
             ax.text(
                 0.97,
                 0.06,
-                "examen: la evolución hace\n"
-                + more_errors(runs["backprop"].test_acc, runs["evolution"].test_acc),
+                texts["verdict"].format(
+                    more=more_errors(runs["backprop"].test_acc, runs["evolution"].test_acc, lang)
+                ),
                 transform=ax.transAxes,
                 ha="right",
                 va="bottom",

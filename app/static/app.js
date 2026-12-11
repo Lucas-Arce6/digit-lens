@@ -50,6 +50,14 @@ const TEXTS = {
     torn: (d, p, d2, p2) => `No se decide: un ${d} (${p}) o un ${d2} (${p2}).`,
     offline:
       "No pude hablar con la app. Fijate que serve.py siga corriendo y volvé a dibujar.",
+    // Etapa 6, la demo online
+    waking: "Despertando al servidor: tarda cerca de un minuto. Podés ir dibujando.",
+    wakeNote: "El servidor gratis se duerme después de 15 minutos sin visitas.",
+    offlineDemo: "No pude hablar con el servidor. Probá recargar la página en un rato.",
+    demoNote:
+      "Esta versión online no guarda dibujos. El examen de 100 números a ciegas y el " +
+      "boletín de tu letra, armado con SQL, corren en tu compu:",
+    demoLink: "el código en GitHub",
     tooBig: "El dibujo tiene demasiados puntos. Deshacé algún trazo o borralo.",
     rejected: "La app no pudo leer este dibujo. Borralo y probá de nuevo.",
     insideTitle: "Por dentro: las lupitas",
@@ -188,6 +196,14 @@ const TEXTS = {
     unsure: (d, p, d2, p2) => `It thinks it's a ${d} (${p}), but the ${d2} is close (${p2}).`,
     torn: (d, p, d2, p2) => `It can't decide: a ${d} (${p}) or a ${d2} (${p2}).`,
     offline: "Can't reach the app. Check that serve.py is still running, then draw again.",
+    // Stage 6, the online demo
+    waking: "Waking up the server: it takes about a minute. You can start drawing.",
+    wakeNote: "The free server sleeps after 15 minutes without visitors.",
+    offlineDemo: "Can't reach the server. Try reloading the page in a while.",
+    demoNote:
+      "This online version doesn't save drawings. The 100-digit blind test and the report " +
+      "on your handwriting, built with SQL, run on your computer:",
+    demoLink: "the code on GitHub",
     tooBig: "The drawing has too many points. Undo a stroke or clear it.",
     rejected: "The app couldn't read this drawing. Clear it and try again.",
     insideTitle: "Inside: the lenses",
@@ -300,6 +316,26 @@ const TEXTS = {
   },
 };
 
+// --- Dónde está la API (etapa 6) ----------------------------------------------------------
+// Con serve.py, la página y la API viven juntas: la dirección queda vacía y los pedidos van al
+// mismo lugar que la página. En la demo online, la página vive en GitHub Pages y la API en
+// Render: build_page.py escribe la dirección de la API en esta etiqueta.
+const API = (document.querySelector('meta[name="digit-lens-api"]')?.content || "").replace(
+  /\/+$/,
+  "",
+);
+const REMOTE = API !== "";
+const REPO_URL = "https://github.com/Lucas-Arce6/digit-lens";
+// El plan gratis de Render se duerme y tarda cerca de un minuto en despertar. Si la ficha de la
+// red no llega en 2,5 s, se avisa; si falla, se reintenta cada 5 s, hasta 3 minutos. Cada
+// intento espera como mucho 20 s: una conexión colgada no frena la cuenta de los 3 minutos.
+const WAKE_NOTICE_MS = 2500;
+const WAKE_RETRY_MS = 5000;
+const WAKE_ATTEMPT_MS = 20000;
+const WAKE_GIVE_UP_MS = 180000;
+// Errores de la puerta de Render (502, 503, 504): el servidor de atrás todavía no está listo.
+const GATEWAY_ERRORS = [502, 503, 504];
+
 // --- Estado y piezas de la página ----------------------------------------------------------
 const state = {
   lang: "es",
@@ -310,7 +346,8 @@ const state = {
   model: null, // la ficha de /api/model
   loadingModel: false,
   result: null, // la última respuesta de /api/predict, ya decodificada
-  problem: null, // null, "offline", "tooBig" o "rejected"
+  problem: null, // null, "offline", "waking", "tooBig" o "rejected"
+  waking: false, // la demo online se quedó sin servidor a mitad de la visita y lo espera
   generation: 0, // sube con Borrar y Deshacer: las respuestas de dibujos viejos se descartan
   inFlight: false,
   dirty: false, // el dibujo cambió desde el último pedido
@@ -379,6 +416,9 @@ const el = {
   layers: [$("layer-1"), $("layer-2")],
   layerTitles: [$("layer-1-title"), $("layer-2-title")],
   about: $("about"),
+  demoNote: $("demo-note"),
+  wakeNote: $("wake-note"),
+  apiLink: $("api-link"),
   announce: $("announce"),
 };
 
@@ -577,7 +617,7 @@ function drawingChanged() {
   el.clear.disabled = empty;
   if (empty) {
     state.result = null;
-    state.problem = null;
+    if (state.problem !== "waking") state.problem = null; // el cartel sigue hasta que despierte
     renderResult();
   } else {
     schedulePrediction();
@@ -617,7 +657,7 @@ function drawingBody() {
 }
 
 async function postJson(url, body) {
-  return fetch(url, {
+  return fetch(API + url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -639,6 +679,9 @@ async function sendPrediction() {
   state.timer = null;
   if (!state.dirty || state.strokes.length === 0 || state.view !== "draw") return;
   if (!state.model) loadModel(); // si la ficha no llegó al abrir la página, otra oportunidad
+  // En la demo online, mientras el servidor despierta no se manda nada: el dibujo queda
+  // pendiente (dirty) y sale apenas conteste.
+  if (REMOTE && (!state.model || state.waking)) return;
   state.dirty = false;
   state.inFlight = true;
   state.lastSent = performance.now();
@@ -652,6 +695,9 @@ async function sendPrediction() {
       const tooBig = await isTooBig(response);
       if (generation !== state.generation) return;
       state.problem = tooBig ? "tooBig" : "rejected";
+    } else if (REMOTE && GATEWAY_ERRORS.includes(response.status)) {
+      wakeAgain();
+      return;
     } else if (!response.ok) {
       state.problem = "offline";
     } else {
@@ -667,7 +713,9 @@ async function sendPrediction() {
       say(el.verdict.textContent); // ya con la respuesta nueva
     }
   } catch {
-    if (generation === state.generation) {
+    if (REMOTE) {
+      wakeAgain(); // la red no contestó: en la demo, lo más probable es que se haya dormido
+    } else if (generation === state.generation) {
       state.problem = "offline";
       renderVerdict();
     }
@@ -713,9 +761,10 @@ function renderResult() {
 
 function renderVerdict() {
   const result = state.result;
+  el.wakeNote.hidden = state.problem !== "waking";
   if (state.problem) {
     el.digit.textContent = "";
-    el.verdict.textContent = t(state.problem);
+    el.verdict.textContent = t(state.problem === "offline" && REMOTE ? "offlineDemo" : state.problem);
     return;
   }
   if (!result) {
@@ -876,27 +925,102 @@ function renderModel() {
     info.test_acc === null ? null : percentFine(info.test_acc),
     count(10000),
   );
+  renderDemoNote(info);
   // Sin el preparado, la nota de "recortado y centrado" sería mentira: se cambia por el aviso.
   el.rawNote.hidden = info.center_drawing;
   el.seenNote.hidden = !info.center_drawing;
+}
+
+/** Sin base (la demo online): avisa que no guarda y dónde está el resto. */
+function renderDemoNote(info) {
+  el.demoNote.hidden = info.saving;
+  if (info.saving) return;
+  const link = document.createElement("a");
+  link.href = REPO_URL;
+  link.textContent = t("demoLink");
+  el.demoNote.replaceChildren(`${t("demoNote")} `, link, ".");
 }
 
 async function loadModel() {
   if (state.loadingModel) return;
   state.loadingModel = true;
   try {
-    const response = await fetch("/api/model");
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    state.model = await response.json();
+    state.model = await fetchModel();
+    if (state.problem === "waking") state.problem = null;
     buildTiles();
     renderModel();
     el.tabs.hidden = !state.model.saving; // sin base no hay examen ni boletín
     showView(viewFromHash());
+    renderResult();
+    // Lo que dibujaste mientras despertaba el servidor: ahora sí, que lo lea.
+    if (state.strokes.length > 0 && !state.result) schedulePrediction();
   } catch {
     state.problem = "offline";
     renderVerdict();
   } finally {
     state.loadingModel = false;
+  }
+}
+
+/** La ficha de la red. En la demo online, espera a que el servidor despierte (con aviso). */
+async function fetchModel() {
+  if (!REMOTE) {
+    const response = await fetch("/api/model");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+  const notice = setTimeout(showWaking, WAKE_NOTICE_MS);
+  try {
+    return await waitForServer();
+  } finally {
+    clearTimeout(notice);
+  }
+}
+
+/** Pide la ficha hasta que conteste: cada 5 s, cada intento con su tope, hasta 3 minutos. */
+async function waitForServer() {
+  const started = performance.now();
+  for (;;) {
+    try {
+      const response = await fetch(`${API}/api/model`, {
+        signal: AbortSignal.timeout(WAKE_ATTEMPT_MS),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.json();
+    } catch (error) {
+      if (performance.now() - started > WAKE_GIVE_UP_MS) throw error;
+      showWaking();
+      await new Promise((resolve) => setTimeout(resolve, WAKE_RETRY_MS));
+    }
+  }
+}
+
+function showWaking() {
+  if (state.problem && state.problem !== "waking") return; // otro problema, más importante
+  if (state.model && !state.waking) return;
+  state.problem = "waking";
+  renderVerdict();
+}
+
+/** La demo online se quedó sin servidor con la página ya abierta (el visitante volvió después
+ * de 15 minutos y Render se durmió): mismo cartel y misma espera que al abrir. */
+async function wakeAgain() {
+  if (state.waking) return;
+  state.waking = true;
+  showWaking();
+  try {
+    await waitForServer();
+    state.problem = null;
+    renderVerdict();
+    if (state.strokes.length > 0) {
+      state.dirty = true; // el dibujo que no llegó: ahora sí
+      schedulePrediction();
+    }
+  } catch {
+    state.problem = "offline";
+    renderVerdict();
+  } finally {
+    state.waking = false;
   }
 }
 
@@ -1013,7 +1137,7 @@ async function enterExam() {
   const id = rememberedExam();
   if (id && (!state.exam || String(state.exam.id) !== id)) {
     try {
-      const response = await fetch(`/api/exams/${encodeURIComponent(id)}`);
+      const response = await fetch(`${API}/api/exams/${encodeURIComponent(id)}`);
       // Si mientras tanto empezó otro examen ("Empezar"), esta respuesta es vieja: se tira.
       if (rememberedExam() !== id) return;
       if (response.ok) state.exam = await response.json();
@@ -1069,7 +1193,7 @@ async function submitTurn() {
       if (!state.exam.done) announceTurn();
     } else if (response.status === 409) {
       // Otra pestaña avanzó el examen: se sigue desde el turno que toca de verdad.
-      const again = await fetch(`/api/exams/${exam.id}`);
+      const again = await fetch(`${API}/api/exams/${exam.id}`);
       if (again.ok) state.exam = await again.json();
       state.examProblem = "examConflict";
       clearDrawing();
@@ -1162,7 +1286,7 @@ function renderCorrection(exam) {
 // --- 7. Tu letra: el boletín ---------------------------------------------------------------
 async function loadReport() {
   try {
-    const response = await fetch("/api/report");
+    const response = await fetch(`${API}/api/report`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     state.report = await response.json();
     state.reportProblem = false;
@@ -1351,6 +1475,7 @@ function onKeyDown(event) {
 }
 
 function start() {
+  el.apiLink.href = `${API}/docs`;
   buildBars();
   buildDigitKeys();
   applyLanguage(pickLanguage());

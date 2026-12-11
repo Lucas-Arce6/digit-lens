@@ -13,7 +13,7 @@ from dataclasses import dataclass, fields, replace
 
 DEVICES = ("auto", "cuda", "cpu")
 MODELS = ("mlp", "cnn")  # la red simple (como la de los autos, pero grande) y la convolucional
-TRUE_WORDS = ("true", "sí", "si", "1")
+TRUE_WORDS = ("true", "sí", "si", "yes", "1")  # "yes": para quien lee el README en inglés
 FALSE_WORDS = ("false", "no", "0")
 MAX_SHIFT = 6  # MNIST deja ~4 píxeles de margen: corrido más de 6, el número se sale de la imagen
 MAX_ROTATION = 45.0

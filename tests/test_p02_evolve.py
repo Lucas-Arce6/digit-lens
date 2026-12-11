@@ -89,3 +89,32 @@ def test_more_errors():
     assert more_errors(0.90, 0.88) == "1,2 veces más errores"
     assert more_errors(0.90, 0.92) == "menos errores"  # si la evolución gana, que lo diga
     assert more_errors(1.0, 0.9) == "errores, contra ninguno"
+
+
+# --- Etapa 6: el gráfico en inglés, para el README ----------------------------------------------
+def test_more_errors_in_english():
+    from digits.report import more_errors
+
+    assert more_errors(0.97, 0.88, "en") == "4× more errors"
+    assert more_errors(0.90, 0.88, "en") == "1.2× more errors"  # punto decimal, no coma
+    assert more_errors(0.90, 0.92, "en") == "fewer errors"
+
+
+def test_redraw_a_saved_race_without_training(fake_mnist, capsys):
+    results = evolve.main(QUICK, data=fake_mnist)
+    run = Path("runs/p02/evolucion")
+    assert evolve.load_results(run) == results  # lo guardado vuelve tal cual
+    evolve.main(["--redraw", str(run), "--lang", "en"])  # sin datos: no entrena
+    assert (run / "carrera-en.png").stat().st_size > 0
+    assert "carrera-en.png" in capsys.readouterr().out
+
+
+def test_english_chart_while_racing(fake_mnist):
+    evolve.main([*QUICK, "--lang", "en"], data=fake_mnist)
+    assert (Path("runs/p02/evolucion") / "carrera-en.png").stat().st_size > 0
+
+
+def test_redraw_without_a_race_exits_cleanly():
+    with pytest.raises(SystemExit) as error:
+        evolve.main(["--redraw", "no/existe"])
+    assert "No pude leer la carrera" in str(error.value)

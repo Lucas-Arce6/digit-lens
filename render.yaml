@@ -1,0 +1,21 @@
+# La API de la demo online en Render (etapa 6): la misma imagen de Docker de la etapa 5.
+#
+# Plan gratis: 512 MB de memoria y una décima de CPU. Se duerme después de 15 minutos sin
+# visitas y tarda cerca de un minuto en despertar (la página avisa mientras tanto). El disco se
+# borra en cada reinicio: por eso arranca con --no-db y no guarda dibujos de desconocidos.
+# --allow-origin deja que la página de GitHub Pages le hable a la API.
+services:
+  - type: web
+    name: digit-lens
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: python serve.py --host 0.0.0.0 --port 10000 --no-browser --no-db --allow-origin https://lucas-arce6.github.io
+    healthCheckPath: /api/model
+    envVars:
+      # Con una décima de CPU, PyTorch igual arma un hilo por núcleo de la máquina de Render y
+      # se pisan entre ellos: con uno alcanza para una red de 20.490 números.
+      - key: OMP_NUM_THREADS
+        value: "1"
+    autoDeploy: true

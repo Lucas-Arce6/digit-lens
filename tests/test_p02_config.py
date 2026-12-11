@@ -86,7 +86,7 @@ def test_bool_knob_parses_false(raw):
     assert Config.with_overrides([f"use_amp={raw}"]).use_amp is False
 
 
-@pytest.mark.parametrize("raw", ["true", "sí", "si", "Sí", "1"])
+@pytest.mark.parametrize("raw", ["true", "sí", "si", "Sí", "yes", "Yes", "1"])
 def test_bool_knob_parses_true(raw):
     assert Config.with_overrides([f"augment={raw}"]).augment is True
 
