@@ -11,7 +11,7 @@ like the MNIST digits it learned from.*
 
 **[▶ Try it in your browser](https://lucas-arce6.github.io/digit-lens/)**. The page loads
 instantly; the network runs on a free server that sleeps after 15 minutes without visitors, so
-the first answer can take about a minute (the page tells you).
+the first answer can take 40 seconds to a minute (the page tells you).
 
 PyTorch on a GPU (RTX 2060, fp16 mixed precision) · FastAPI · SQLite with hand-written SQL ·
 Docker · plain JavaScript and Canvas.
