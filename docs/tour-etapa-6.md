@@ -9,8 +9,8 @@ controla y qué síntoma da si anda mal.
 Pasar del **taller a la vidriera**, como en los autos, con una diferencia: esta app necesita un
 servidor que piense. La solución es un **local con la cocina en otra cuadra**. La vidriera (la
 página) está en GitHub Pages: gratis y abre al instante. La cocina (la API con la red) está en
-Render: gratis, pero se apaga si nadie pide nada en 15 minutos y tarda cerca de un minuto en
-prender los hornos. Mientras tanto, un cartel en la vidriera avisa y te deja ir dibujando.
+Render: gratis, pero se apaga si nadie pide nada en 15 minutos y tarda unos 40 s en prender
+los hornos (medido: 37,5 s, y después 0,3 s por pedido). Mientras tanto, un cartel en la vidriera avisa y te deja ir dibujando.
 
 ```
  el navegador de un visitante
@@ -80,6 +80,9 @@ prender los hornos. Mientras tanto, un cartel en la vidriera avisa y te deja ir 
   que es donde Render manda los pedidos). Render pregunta `/api/model` para saber si está viva.
   Y `OMP_NUM_THREADS=1`: con una décima de CPU, PyTorch armaría un hilo por núcleo de la máquina
   y se pisarían entre ellos; uno solo alcanza para una red tan chica.
+- **En la vida real:** el servicio `digit-lens` lo creé con el conector de Render, con estos
+  mismos valores (región Virginia, la más cerca de Argentina). Ese conector no deja poner el
+  chequeo de `/api/model`: si lo querés, va en Settings → Health Check Path del panel de Render.
 - **Un test lo vigila:** toma el comando del archivo, lo corre con un servidor de mentira y
   chequea que no guarde y que deje pasar a la página.
 - **Síntoma si anda mal:** Render dice que el servicio no responde → escuchó en otro puerto o
