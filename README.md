@@ -3,6 +3,14 @@
 **Draw a digit and watch a convolutional neural network read it: the 28×28 image it actually
 receives, how sure it is about each digit, and every filter that lights up.**
 
+By **Lucas Arce** · [LinkedIn](https://www.linkedin.com/in/arce-lucas) · [Live demo](https://lucas-arce6.github.io/digit-lens/) · [Resumen en español](#resumen-en-español)
+
+- **99.15%** on MNIST's 10,000 test digits, with a network of 20,490 weights trained in 41 seconds.
+- **88%** on 100 digits of my own handwriting, in a blind test. Its weak spot is the way I write
+  my 1s.
+- **What I found:** preparing the drawing matters more than the network. The same small digit in a
+  corner is read right 99% of the time, or 7% if that step is skipped.
+
 ![Drawing a 9 in the app: with only the loop drawn, the network reads a 0; when the stem is added, it reads a 9. Next to the drawing, the 28×28 grid the network receives and the confidence bars](docs/media/draw-a-nine.gif)
 
 *Drawing a 9. With only the loop, the network is sure it's a 0; the stem turns it into a 9. In
@@ -13,10 +21,8 @@ like the MNIST digits it learned from.*
 instantly; the network runs on a free server that sleeps after 15 minutes without visitors, so
 the first answer can take 40 seconds to a minute (the page tells you).
 
-PyTorch on a GPU (RTX 2060, fp16 mixed precision) · FastAPI · SQLite with hand-written SQL ·
+PyTorch on a GPU (RTX 2060, fp16 mixed precision) · FastAPI · SQLite with plain SQL ·
 Docker · plain JavaScript and Canvas.
-
-*[Resumen en español más abajo](#resumen-en-español).*
 
 ## What it does
 
@@ -31,7 +37,7 @@ Docker · plain JavaScript and Canvas.
 - **Tests your handwriting against MNIST** (when you run it on your computer). A blind exam
   asks for 100 digits in shuffled order and shows nothing until the end, so you can't adapt your
   strokes to the network. Every drawing goes to SQLite with the network version and settings
-  that graded it, and the report is built with hand-written SQL, shown next to each block.
+  that graded it, and the report is built with plain SQL, shown next to each block.
 - **Re-grades without redrawing.** The raw strokes are stored, so a saved exam can be graded
   again with another network or other preprocessing.
 
@@ -193,6 +199,16 @@ The code comments and docstrings are in Spanish, my language; names are in Engli
 - A free server sleeps. Measure the cold start and design the page around it, instead of
   hoping nobody notices.
 
+## Author
+
+Lucas Arce, from Argentina. [LinkedIn](https://www.linkedin.com/in/arce-lucas) · [GitHub](https://github.com/Lucas-Arce6)
+
+My other projects:
+
+- [neuroevolution-cars](https://github.com/Lucas-Arce6/neuroevolution-cars): 200 cars learn to drive with a genetic algorithm, in plain NumPy
+- [rl-vs-evolution-cars](https://github.com/Lucas-Arce6/rl-vs-evolution-cars): the same car trained by evolution and by reinforcement learning (PPO)
+- [quixote-gpt](https://github.com/Lucas-Arce6/quixote-gpt): a small GPT written from scratch that learned to write from *Don Quixote*
+
 ## Resumen en español
 
 **digit-lens** es una app donde dibujás un número y ves cómo lo lee una red neuronal
@@ -209,8 +225,8 @@ atrás la evolución (6 veces más errores con 512 neuronas).
 
 En tu compu, la app tiene además un examen de 100 números a ciegas que compara tu letra con
 MNIST (con la mía acierta el 88%: mis 1, con la bandera arriba como se escriben acá, los lee como
-7), con los dibujos guardados en SQLite y el boletín armado con consultas SQL escritas a
-mano. Corre también en Docker. La demo online tiene la página en GitHub Pages y la API (FastAPI)
+7), con los dibujos guardados en SQLite y el boletín armado con consultas SQL, sin
+ORM. Corre también en Docker. La demo online tiene la página en GitHub Pages y la API (FastAPI)
 en Render gratis, que se duerme: la página avisa mientras despierta.
 
 Lo construí con Claude Code, etapa por etapa, con tests y un pull request revisado en cada una.

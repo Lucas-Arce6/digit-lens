@@ -3,6 +3,7 @@ Pages (CORS), la página armada con build_page.py y el render.yaml."""
 
 import re
 import shlex
+import struct
 from pathlib import Path
 
 import pytest
@@ -161,6 +162,26 @@ def test_page_knows_where_the_api_is(tmp_path):
         assert (tmp_path / "page" / name).read_bytes() == (build_page.STATIC / name).read_bytes()
 
 
+def test_page_shows_a_card_when_the_link_is_shared(tmp_path):
+    site = "https://lucas-arce6.github.io/digit-lens"
+    index = build_page.build_page(PAGES, tmp_path / "page", f"{site}/")
+    html = index.read_text(encoding="utf-8")
+    assert f'<meta property="og:url" content="{site}/">' in html
+    assert f'<meta property="og:image" content="{site}/preview.png">' in html
+    picture = (tmp_path / "page" / "preview.png").read_bytes()
+    assert picture[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", picture[16:24]) == (1200, 630)  # la medida que piden
+    plain = build_page.build_page(PAGES, tmp_path / "sola").read_text(encoding="utf-8")
+    assert "og:" not in plain  # sin --site, sin etiquetas para compartir
+
+
+def test_the_page_says_who_made_it_and_where_the_code_is():
+    assert "Lucas Arce" in INDEX
+    assert 'href="https://github.com/Lucas-Arce6/digit-lens"' in INDEX
+    assert 'href="https://www.linkedin.com/in/arce-lucas"' in INDEX
+    assert 'rel="icon"' in INDEX
+
+
 def test_the_app_page_talks_to_its_own_server():
     # La página de serve.py no cambia: dirección vacía = la API está donde está la página.
     html = (build_page.STATIC / "index.html").read_text(encoding="utf-8")
@@ -194,7 +215,7 @@ def test_the_workflow_builds_the_page_for_the_render_api():
     workflow = (ROOT / ".github" / "workflows" / "page.yml").read_text(encoding="utf-8")
     api = re.search(r"API_URL:\s*(\S+)", workflow).group(1)
     assert check_origin(api).startswith("https://")
-    assert "build_page.py --api" in workflow
+    assert "build_page.py --api" in workflow and '--site "$SITE_URL"' in workflow
     # Y la API deja pasar a la página que arma ese workflow (la de GitHub Pages).
     assert PAGES in render_command()
 

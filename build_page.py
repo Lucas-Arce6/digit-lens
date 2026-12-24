@@ -9,6 +9,10 @@ prendiendo los hornos.
 
     python build_page.py --api https://digit-lens.onrender.com           # deja build/page
 
+Con --site, además, suma las etiquetas y la imagen que se ven al compartir el link:
+
+    python build_page.py --api ... --site https://lucas-arce6.github.io/digit-lens
+
 Para probar la demo entera en la compu, dos terminales (o el botón "Números: la demo online en
 la compu" de VS Code, que abre las dos):
 
@@ -32,13 +36,21 @@ from pathlib import Path
 from digits.origin import check_origin
 
 STATIC = Path(__file__).resolve().parent / "app" / "static"
+PREVIEW = Path(__file__).resolve().parent / "docs" / "media" / "preview.png"
 EMPTY_API = '<meta name="digit-lens-api" content="">'
+TITLE = "digit-lens: draw a digit and see how a neural network reads it"
+SUMMARY = (
+    "A convolutional network guesses while you draw, and shows what it sees, how sure it is and "
+    "every filter that lights up. By Lucas Arce."
+)
 
 
-def build_page(api: str, out: Path, static: Path = STATIC) -> Path:
+def build_page(api: str, out: Path, site: str | None = None, static: Path = STATIC) -> Path:
     """Copia la página a `out` y le escribe la dirección de la API. Devuelve el index.html.
 
-    `out` tiene que estar vacía o no existir: así nunca pisa una carpeta con otras cosas.
+    `site` es la dirección donde va a quedar publicada: con ella se suman las etiquetas que usan
+    LinkedIn y compañía para mostrar la imagen y el título cuando alguien comparte el link. `out`
+    tiene que estar vacía o no existir: así nunca pisa una carpeta con otras cosas.
     """
     api = check_origin(api)
     page = (static / "index.html").read_text(encoding="utf-8")
@@ -46,11 +58,29 @@ def build_page(api: str, out: Path, static: Path = STATIC) -> Path:
         raise ValueError(f"no encuentro {EMPTY_API} (una sola vez) en {static / 'index.html'}")
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise ValueError(f"{out.as_posix()} ya tiene cosas: borrala o elegí otra con --out")
+    tags = [f'<meta name="digit-lens-api" content="{html.escape(api, quote=True)}">']
     shutil.copytree(static, out, dirs_exist_ok=True)
+    if site is not None:
+        tags += share_tags(site.rstrip("/"))
+        shutil.copyfile(PREVIEW, out / "preview.png")
     index = out / "index.html"
-    filled = f'<meta name="digit-lens-api" content="{html.escape(api, quote=True)}">'
-    index.write_text(page.replace(EMPTY_API, filled), encoding="utf-8")
+    index.write_text(page.replace(EMPTY_API, "\n  ".join(tags)), encoding="utf-8")
     return index
+
+
+def share_tags(site: str) -> list[str]:
+    """Las etiquetas Open Graph: lo que se ve al compartir el link."""
+    content = {
+        "og:type": "website",
+        "og:url": f"{site}/",
+        "og:title": TITLE,
+        "og:description": SUMMARY,
+        "og:image": f"{site}/preview.png",
+    }
+    return [
+        f'<meta property="{name}" content="{html.escape(value, quote=True)}">'
+        for name, value in content.items()
+    ] + ['<meta name="twitter:card" content="summary_large_image">']
 
 
 def serve_folder(folder: Path, port: int) -> None:
@@ -73,6 +103,7 @@ def main(argv: list[str] | None = None) -> None:
         required=True,
         help="dónde está la API, por ejemplo https://digit-lens.onrender.com",
     )
+    parser.add_argument("--site", help="dónde va a quedar publicada (para compartir el link)")
     parser.add_argument(
         "--out", type=Path, default=Path("build/page"), help="dónde dejarla (build/page)"
     )
@@ -86,7 +117,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.serve is not None:
         with tempfile.TemporaryDirectory(prefix="digit-lens-page-") as folder:
             try:
-                build_page(args.api, Path(folder) / "page")
+                build_page(args.api, Path(folder) / "page", args.site)
             except ValueError as error:
                 raise SystemExit(f"\nNo pude armar la página: {error}") from None
             print(f"La página le habla a la API de {args.api}")
@@ -98,7 +129,7 @@ def main(argv: list[str] | None = None) -> None:
                 ) from None
         return
     try:
-        index = build_page(args.api, args.out)
+        index = build_page(args.api, args.out, args.site)
     except ValueError as error:
         raise SystemExit(f"\nNo pude armar la página: {error}") from None
     print(f"La página quedó en {index.parent.as_posix()}, hablándole a la API de {args.api}")

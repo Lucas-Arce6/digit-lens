@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>digit-lens</title>
-  <meta name="description" content="Dibujá un número y mirá cómo lo ve una red neuronal convolucional.">
+  <meta name="description" content="Draw a digit and watch a convolutional neural network read it: what it sees, how sure it is and every filter that lights up. By Lucas Arce.">
+  <meta name="author" content="Lucas Arce">
   <!-- Dónde está la API. Vacío: en el mismo lugar que la página (serve.py). build_page.py
        escribe acá la dirección de Render para la demo online, que vive en GitHub Pages. -->
   <meta name="digit-lens-api" content="">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f7f5ef'/%3E%3Cpath d='M5 4.2C6.5 2.6 11 2.8 10.6 5.4 10.4 7 8.6 7.6 7.4 7.7 9 7.7 11.2 8.6 11 10.7 10.8 13.4 6.4 13.8 4.6 11.8' fill='none' stroke='%232350c4' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/recursive-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -23,6 +25,11 @@
       </div>
       <h1 data-i18n="title">Dibujá un número y mirá cómo lo ve la red</h1>
       <p class="lead" data-i18n="lead">Una red neuronal convolucional adivina mientras dibujás. No hace falta apretar nada.</p>
+      <p class="byline">
+        <span>Lucas Arce</span>
+        <a href="https://github.com/Lucas-Arce6/digit-lens" data-i18n="code">El código en GitHub</a>
+        <a href="https://www.linkedin.com/in/arce-lucas">LinkedIn</a>
+      </p>
     </header>
 
     <!-- Las pestañas del cuaderno: solo aparecen si la app tiene dónde guardar (etapa 5). -->
@@ -193,6 +200,10 @@
       <p id="about"></p>
       <p id="demo-note" hidden></p>
       <p><a href="/docs" id="api-link" data-i18n="apiLink">La API, documentada por FastAPI</a></p>
+      <p class="projects"><span data-i18n="otherProjects">Mis otros proyectos:</span>
+        <a href="https://lucas-arce6.github.io/neuroevolution-cars/">neuroevolution-cars</a>,
+        <a href="https://lucas-arce6.github.io/rl-vs-evolution-cars/">rl-vs-evolution-cars</a>,
+        <a href="https://lucas-arce6.github.io/quixote-gpt/">quixote-gpt</a>.</p>
     </footer>
   </div>
   <p class="sr-only" id="announce" aria-live="polite"></p>
