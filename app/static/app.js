@@ -80,6 +80,8 @@ const TEXTS = {
       `números escritos a mano de MNIST.` +
       (acc ? ` En un examen con ${tests} números que nunca vio, acierta el ${acc}.` : ""),
     apiLink: "La API, documentada por FastAPI",
+    code: "El código en GitHub",
+    otherProjects: "Mis otros proyectos:",
     // Etapa 5
     tabsAria: "Partes de la app",
     tabDraw: "Dibujar",
@@ -224,6 +226,8 @@ const TEXTS = {
       `MNIST's handwritten digits.` +
       (acc ? ` On a test of ${tests} digits it never saw, it gets ${acc} right.` : ""),
     apiLink: "The API, documented by FastAPI",
+    code: "Code on GitHub",
+    otherProjects: "My other projects:",
     // Stage 5
     tabsAria: "Parts of the app",
     tabDraw: "Draw",
