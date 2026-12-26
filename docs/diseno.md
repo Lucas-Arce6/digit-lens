@@ -15,8 +15,8 @@ y una página web servida con FastAPI donde Lucas dibuja un número y la red lo 
 objetivos, como en el Proyecto 1:
 1. Que Lucas entienda a nivel "buen mecánico" cómo aprende una red **corrigiendo sus errores**
    (backprop), sin derivadas: qué hace cada pieza, qué perilla mover, qué síntoma da si anda mal.
-2. Que quede como ejemplo real para empleadores, sumando lo que piden los avisos: PyTorch con GPU,
-   FastAPI, SQL básico, Docker básico y Git con pull requests.
+2. Que quede terminado y a la vista, con las herramientas de un proyecto de verdad: PyTorch con
+   GPU, FastAPI, SQL, Docker y Git con pull requests.
 
 **Lo que la hace especial (elegido por Lucas):** "ver lo que ve la red". Mientras dibujás, la
 página muestra en vivo:
@@ -63,12 +63,12 @@ es la "pista nueva" de este proyecto, como la Costanera del Proyecto 1.
   de la API (etapa 4). `pillow` ya está instalada (viene con matplotlib) y pasa a la lista.
   SQL con `sqlite3`, que viene con Python. **Docker Desktop** (con WSL 2) se instala desde ya, a
   pedido de Lucas (9/12/2026).
-- La carpeta `proyectos/p02_numeros/` es autocontenida: se copia tal cual a su repo público. No
+- La carpeta `digit-lens/` es autocontenida: se copia tal cual a su repo público. No
   importa nada del Proyecto 1 (la evolución de la etapa 3 se reescribe en PyTorch).
 - Todas las perillas en un dataclass `Config`. Semillas fijas (`torch.manual_seed` y
   `np.random.default_rng`). Rutas con `pathlib`.
 - MNIST se baja a `data/mnist/` (fuera de git), checkpoints en `checkpoints/p02/`, corridas en
-  `runs/p02/`, resúmenes de experimentos en `experimentos/p02_*.md`.
+  `runs/p02/`, resúmenes de experimentos en `docs/experiments/p02_*.md`.
 - **Tests:** rápidos (todo el Proyecto 2 en menos de un minuto), en CPU y sin internet: nunca
   bajan MNIST, usan imágenes sintéticas. Los que necesitan la GPU se saltean solos si no hay CUDA.
 - **Git y pull requests (elegido por Lucas, 9/12/2026):** el trabajo se hace en el taller
@@ -85,7 +85,7 @@ es la "pista nueva" de este proyecto, como la Costanera del Proyecto 1.
 
 | Enfoque | A favor | En contra |
 |---|---|---|
-| **En el servidor: la página manda el dibujo a FastAPI, que corre la red** (elegido) | Todo en Python y testeable con pytest; el paso que centra y achica el dibujo existe una sola vez; FastAPI hace el trabajo de verdad (lo que piden los avisos) | Online depende de un servidor: en Render gratis tarda cerca de un minuto en despertar |
+| **En el servidor: la página manda el dibujo a FastAPI, que corre la red** (elegido) | Todo en Python y testeable con pytest; el paso que centra y achica el dibujo existe una sola vez; FastAPI hace el trabajo de verdad | Online depende de un servidor: en Render gratis tarda cerca de un minuto en despertar |
 | En el navegador: la red se exporta (ONNX) y piensa en la página | Demo online instantánea y gratis, sin servidor | El paso de centrar y achicar se escribe dos veces (Python y JavaScript) y tiene que dar igual; FastAPI quedaría solo para el SQL |
 | Las dos | Lo mejor de cada una | Doble mantenimiento. Queda como opción para la etapa 6, solo si Render resulta muy lento |
 
@@ -153,7 +153,7 @@ es la "pista nueva" de este proyecto, como la Costanera del Proyecto 1.
   (élite, torneo, cruce, mutación) reescrita en PyTorch, con la población entera evaluada de una.
   Se repite con redes de distinto tamaño para ver que, cuanto más grande la red, más se queda
   atrás la evolución (el cerebro de los autos tenía 74 números; la red simple de MNIST, unos
-  100.000). Resultado: un gráfico de acierto contra segundos y `experimentos/p02_evolucion.md`.
+  100.000). Resultado: un gráfico de acierto contra segundos y `docs/experiments/p02_evolucion.md`.
 
 ## Etapas (reemplazan las del ROADMAP)
 1. **PyTorch con la GPU:** instalar PyTorch con CUDA, `gpu_check.py` (versión, GPU, memoria
@@ -164,12 +164,12 @@ es la "pista nueva" de este proyecto, como la Costanera del Proyecto 1.
 4. **La app:** FastAPI, la página para dibujar y "ver lo que ve la red".
 5. **SQL y Docker:** guardar dibujos y correcciones, medir tu letra contra MNIST con el modo
    examen y empaquetar la app en Docker.
-6. **Publicarlo:** repo público, README en inglés con resumen en español, GIF, demo online, post
-   de LinkedIn y práctica de entrevista. Nada público sin el OK de Lucas.
+6. **Publicarlo:** repo público, README en inglés con resumen en español, GIF y demo
+   online. Nada público sin el OK de Lucas.
 
 ## Estructura
 ```
-proyectos/p02_numeros/
+digit-lens/
   digits/       lógica: config, datos, preparar el dibujo, redes, entrenamiento, evolución, SQL
   app/          FastAPI (main.py) y la página (static/: html, css, js, fuentes)
   models/       la red que usa la app

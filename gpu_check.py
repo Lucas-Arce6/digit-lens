@@ -1,11 +1,11 @@
 """Etapa 1: ¿PyTorch ve la GPU? Y la carrera: la misma cuenta en la CPU y en la GPU.
 
 Imprime la ficha de la GPU y una tabla con cuánto tarda cada corredor, y guarda el gráfico en
-`runs/p02/carrera.png`. Correr desde la carpeta neural_networks, con el .venv activado:
+`runs/p02/carrera.png`. Correr desde la carpeta del repo, con el .venv activado:
 
-    python proyectos/p02_numeros/gpu_check.py
-    python proyectos/p02_numeros/gpu_check.py --set bench_size=256     # planillas chicas
-    python proyectos/p02_numeros/gpu_check.py --set device=cpu         # solo la CPU
+    python gpu_check.py
+    python gpu_check.py --set bench_size=256     # planillas chicas
+    python gpu_check.py --set device=cpu         # solo la CPU
 """
 
 import argparse

@@ -8,17 +8,17 @@ aprender, una después de la otra, `race_seconds` segundos de GPU cada una:
 Imprime una fila por corrida y, al final, cuántos errores más hace la evolución en el examen.
 Deja en `runs/p02/evolucion/` los simulacros (carrera.csv), una fila por corrida (resumen.csv)
 y el gráfico (carrera.png, se regraba después de cada corrida). Correr desde la carpeta
-neural_networks, con el .venv activado:
+del repo, con el .venv activado:
 
-    python proyectos/p02_numeros/evolve.py                                  # ~3 minutos
-    python proyectos/p02_numeros/evolve.py --set race_sizes=8,128 --set race_seconds=10
-    python proyectos/p02_numeros/evolve.py --set mutation_strength=0.3      # la de los autos
-    python proyectos/p02_numeros/evolve.py --lang en                        # gráfico en inglés
+    python evolve.py                                  # ~3 minutos
+    python evolve.py --set race_sizes=8,128 --set race_seconds=10
+    python evolve.py --set mutation_strength=0.3      # la de los autos
+    python evolve.py --lang en                        # gráfico en inglés
 
 Para volver a dibujar el gráfico de una carrera ya corrida, sin entrenar (etapa 6: el del
 README, en inglés):
 
-    python proyectos/p02_numeros/evolve.py --redraw runs/p02/evolucion --lang en
+    python evolve.py --redraw runs/p02/evolucion --lang en
 """
 
 import argparse

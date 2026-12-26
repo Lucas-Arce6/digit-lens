@@ -23,7 +23,7 @@ instalado). Sin dependencias nuevas de Python. En la imagen de Docker: `torch==2
 MNIST" y "Docker").
 
 ## Restricciones de todo el proyecto
-- Carpeta autocontenida `proyectos/p02_numeros/`; perillas en `Config`; semillas fijas; `pathlib`.
+- Carpeta autocontenida `digit-lens/`; perillas en `Config`; semillas fijas; `pathlib`.
 - Nombres de código en inglés; comentarios, docstrings y SQL comentado en castellano.
 - Tests en CPU, sin internet, todo el Proyecto 2 en menos de un minuto; nombres `test_p02_*.py`.
   Los tests nunca tocan la base de verdad: cada uno usa una en su carpeta temporal.

@@ -7,7 +7,7 @@
 élite, torneo, cruce y mutación, reescrita en PyTorch con la población entera evaluada de una).
 Se repite con redes de distinto tamaño para medir si, cuanto más grande la red, más se queda
 atrás la evolución. Resultado: un gráfico de acierto contra segundos y
-`experimentos/p02_evolucion.md`.
+`docs/experiments/p02_evolucion.md`.
 
 **Arquitectura:** `digits/evolution.py` (la población de redes y el criadero), `digits/race.py`
 (el reloj de ajedrez y los dos corredores con la misma interfaz: `step()` y `champion()`) y el
@@ -80,5 +80,5 @@ gráfico en `digits/report.py`. El programa `evolve.py` los une.
 - Tests: guarda todo, imprime la tabla, perilla mala sale limpio.
 
 ### Tarea 5: el experimento y el tour
-- Correr `evolve.py` en la GPU, escribir `experimentos/p02_evolucion.md` y
+- Correr `evolve.py` en la GPU, escribir `docs/experiments/p02_evolucion.md` y
   `docs/tour-etapa-3.md` con el gráfico.

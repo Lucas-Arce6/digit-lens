@@ -52,6 +52,10 @@ MAX_POINTS = 5000
 # Un trazo puede salirse del lienzo (el navegador lo sigue igual), pero no a cualquier distancia:
 # con números como 1e308, las cuentas del preparado se desbordan.
 MAX_COORDINATE = 100_000
+# El pedido más pesado que se lee, en bytes: el dibujo más largo con todos los decimales entra
+# holgado. Los topes de arriba se revisan con el pedido ya leído; este lo frena en la puerta.
+POINT_BYTES = 64  # lo que más ocupa un punto en JSON, con sus corchetes y comas
+MAX_BODY = POINT_BYTES * MAX_POINTS + 1024
 
 # NaN, infinito o una coordenada a kilómetros del lienzo: pedido mal hecho.
 Coordinate = Annotated[float, Field(allow_inf_nan=False, ge=-MAX_COORDINATE, le=MAX_COORDINATE)]
@@ -228,6 +232,8 @@ def create_app(
     app = FastAPI(
         title="digit-lens",
         summary="Draw a digit and see what a convolutional neural network sees.",
+        # Lo que pesa más se rechaza sin leerlo (413): si no, un solo pedido llenaría la memoria.
+        max_body_size=MAX_BODY,
     )
     if allow_origins:
         # Solo lo que usa la página: leer (GET), mandar dibujos (POST) en JSON. Sin cookies.

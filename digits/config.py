@@ -3,10 +3,10 @@
 Cada programa arranca de una `Config` y se le pueden tocar perillas desde la línea de comandos,
 como en el Proyecto 1:
 
-    python proyectos/p02_numeros/gpu_check.py --set bench_size=8192 --set device=cpu
-    python proyectos/p02_numeros/train.py --set model=cnn --set use_amp=no
-    python proyectos/p02_numeros/evolve.py --set race_sizes=8,128 --set race_seconds=10
-    python proyectos/p02_numeros/serve.py --set center_drawing=no
+    python gpu_check.py --set bench_size=8192 --set device=cpu
+    python train.py --set model=cnn --set use_amp=no
+    python evolve.py --set race_sizes=8,128 --set race_seconds=10
+    python serve.py --set center_drawing=no
 """
 
 from dataclasses import dataclass, fields, replace

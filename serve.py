@@ -1,14 +1,13 @@
 """Etapas 4 y 5: levanta la app y abre el navegador para dibujar y ver lo que ve la red.
 
-Correr desde la carpeta neural_networks, con el .venv activado (o con el botón "Números: la app"
-de VS Code):
+Correr desde la carpeta del repo, con el .venv activado:
 
-    python proyectos/p02_numeros/serve.py
-    python proyectos/p02_numeros/serve.py --set center_drawing=no     # sin preparar el dibujo
-    python proyectos/p02_numeros/serve.py --set pen_ratio=0.05        # redibujar con trazo fino
-    python proyectos/p02_numeros/serve.py --model checkpoints/p02/cnn.pt   # otra convolucional
-    python proyectos/p02_numeros/serve.py --db data/p02/prueba.db         # otra base de dibujos
-    python proyectos/p02_numeros/serve.py --no-db                         # como la demo online
+    python serve.py
+    python serve.py --set center_drawing=no     # sin preparar el dibujo
+    python serve.py --set pen_ratio=0.05        # redibujar con trazo fino
+    python serve.py --model checkpoints/p02/cnn.pt   # otra convolucional
+    python serve.py --db data/p02/prueba.db         # otra base de dibujos
+    python serve.py --no-db                         # como la demo online
 
 La app queda en http://127.0.0.1:8000 (solo en esta compu). Para cortarla: Ctrl+C.
 Los dibujos que confirmás o corregís, y los del examen, se guardan en data/p02/drawings.db.

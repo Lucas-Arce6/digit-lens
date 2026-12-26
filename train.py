@@ -4,17 +4,17 @@ Imprime una fila por época mientras entrena y, al final, el examen de test (dib
 vio) y el mismo examen con los dibujos corridos. Deja en `runs/p02/<red>/` la historia (CSV), el
 gráfico del entrenamiento (se regraba en cada época: se puede mirar mientras entrena), la galería
 de errores y, en la red simple, qué busca cada neurona. La red queda en `checkpoints/p02/`.
-Correr desde la carpeta neural_networks, con el .venv activado:
+Correr desde la carpeta del repo, con el .venv activado:
 
-    python proyectos/p02_numeros/train.py                          # la red simple
-    python proyectos/p02_numeros/train.py --set model=cnn          # la convolucional
-    python proyectos/p02_numeros/train.py --set lr=0.1             # tocar una perilla
+    python train.py                          # la red simple
+    python train.py --set model=cnn          # la convolucional
+    python train.py --set lr=0.1             # tocar una perilla
 
 La red de la app (etapa 4) sale de la receta medida en la etapa 2 y se guarda con el proyecto:
 
-    python proyectos/p02_numeros/train.py --set model=cnn --set conv1_channels=16
+    python train.py --set model=cnn --set conv1_channels=16
         --set conv2_channels=32 --set augment=sí --set lr=0.003 --set epochs=20
-        --out proyectos/p02_numeros/models/cnn.pt
+        --out models/cnn.pt
 
 La primera vez baja MNIST (unos 11 MB) a `data/mnist/`.
 """

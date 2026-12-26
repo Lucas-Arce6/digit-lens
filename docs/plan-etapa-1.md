@@ -14,10 +14,10 @@ hace una red por dentro, millones de veces.
 **Stack:** Python 3.13, PyTorch 2.15.0+cu132, torchvision 0.29.2+cu132 (se usa desde la etapa
 2, se instala ahora para fijar la pareja de versiones), matplotlib 3.11, pytest.
 
-**Spec:** `proyectos/p02_numeros/docs/diseno.md`
+**Spec:** `docs/diseno.md`
 
 ## Restricciones globales
-- Todo dentro de `proyectos/p02_numeros/` (autocontenido). Nada importa del Proyecto 1.
+- Todo dentro de `digit-lens/` (autocontenido). Nada importa del Proyecto 1.
 - Perillas solo en el dataclass `Config`, con `--set campo=valor` como en el Proyecto 1.
 - Semillas fijas. Rutas con `pathlib`. Resultados en `runs/p02/` (relativo a donde se corre).
 - Tests `tests/test_p02_<tema>.py`, en CPU y sin internet; los que necesitan la GPU se saltean
@@ -45,10 +45,10 @@ hace una red por dentro, millones de veces.
 ### Tarea 1: instalar PyTorch, armar la carpeta y las perillas
 
 **Archivos:**
-- Crear: `proyectos/p02_numeros/{pyproject.toml, requirements.txt, conftest.py, README.md, LICENSE}`
-- Crear: `proyectos/p02_numeros/digits/__init__.py`, `digits/config.py`
+- Crear: `{pyproject.toml, requirements.txt, conftest.py, README.md, LICENSE}`
+- Crear: `digits/__init__.py`, `digits/config.py`
 - Modificar: `requirements.txt` (raíz): torch y torchvision con el índice `cu132`
-- Test: `proyectos/p02_numeros/tests/test_p02_config.py`
+- Test: `tests/test_p02_config.py`
 
 **Interfaces:**
 - Produce: `Config` (dataclass) con `seed: int = 0`, `device: str = "auto"`
@@ -71,7 +71,7 @@ hace una red por dentro, millones de veces.
   dice "no existe" y nombra `bench_size`), `test_bad_type_says_what_it_expects`
   (`bench_size=mucho` → "número entero"), `test_rejects_invalid_values` (`bench_size=0`,
   `bench_repeats=0`, `device=gpu` → `ValueError` que nombra los valores válidos).
-- [ ] **Paso 4:** `pytest proyectos/p02_numeros -q` → fallan por falta de `digits.config`.
+- [ ] **Paso 4:** `pytest -q` → fallan por falta de `digits.config`.
 - [ ] **Paso 5:** implementar `digits/config.py` (validación en `__post_init__`).
 - [ ] **Paso 6:** los tests pasan. **Commit:** "P2 etapa 1: PyTorch 2.15 con CUDA y las perillas".
 
@@ -157,5 +157,5 @@ hace una red por dentro, millones de veces.
 ### Tarea 5: verificación
 - [ ] `ruff check .` y `ruff format --check .` limpios; `python -m pytest -q` (todo el taller)
   pasa; los tests del Proyecto 2 tardan menos de un minuto.
-- [ ] `python proyectos/p02_numeros/gpu_check.py` en la compu de Lucas: anotar la tabla real
+- [ ] `python gpu_check.py` en la compu de Lucas: anotar la tabla real
   para el tour (y para el README de la etapa 6).
