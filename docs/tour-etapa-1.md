@@ -98,7 +98,7 @@ compu, con planillas de 4096 × 4096 (137 mil millones de cuentas):
   el gráfico en `runs/p02/carrera.png`. El gráfico va con los colores del cuaderno (papel, tinta
   y azul de birome para el más rápido), validados con el script de dataviz.
 - **Cómo se corre:** botón "Números: probar la GPU" en VS Code, o
-  `python proyectos/p02_numeros/gpu_check.py` (con `--set` para tocar perillas).
+  `python gpu_check.py` (con `--set` para tocar perillas).
 - **Síntoma si anda mal:** si dice "No hay GPU con CUDA", es la pieza 2.
 
 ## Perillas para tocar

@@ -24,7 +24,7 @@ Lo medido en tu compu (`evolve.py`, perillas de fábrica):
 En 20 segundos, corregir errores hizo unas 8.000 correcciones (1 millón de dibujos mirados) con
 cualquier tamaño. La evolución hizo 6.420 generaciones con 8 neuronas y 521 con 512, y miró
 entre 100 y 1.300 millones de dibujos (200 redes × 1.000 dibujos por generación). Tabla
-completa, el barrido de la mutación y lo que no mide: `experimentos/p02_evolucion.md`.
+completa, el barrido de la mutación y lo que no mide: `docs/experiments/p02_evolucion.md`.
 
 **La lectura:** con la red más chica casi empatan. A medida que la red crece, corregir errores
 mejora (más neuronas, más rasgos que puede aprender) y la evolución, pasadas las 32 neuronas,
@@ -128,18 +128,18 @@ donde la evolución anda bien.
   evolución con perillas (--set)".
 
 ## Perillas para tocar
-Las tres con la red de 128 neuronas, desde la carpeta neural_networks (o el botón "Números:
+Las tres con la red de 128 neuronas, desde la carpeta del repo (o el botón "Números:
 evolución con perillas (--set)" de VS Code, pegando lo que va después de `evolve.py`). De
 fábrica, con 128 neuronas: corregir errores 97,84% y evolución 91,89% en el examen. Ya las medí;
 corrélas y fijate si te da parecido (el reloj es real: cambia un poco).
 
-1. **El empujón de los autos:** `python proyectos/p02_numeros/evolve.py --set race_sizes=128 --set
+1. **El empujón de los autos:** `python evolve.py --set race_sizes=128 --set
    mutation_strength=0.3`
    - Qué debería pasar: la evolución se rompe. **Medido: 17,06%** (casi al azar), contra 91,89%.
      Corregir errores, igual que siempre (97,90%): no usa esa perilla.
    - Qué enseña: la mutación es el precio de probar; si el empujón es enorme para el tamaño de
      los pesos, cada hija olvida lo que heredó y la selección no llega a acumular nada.
-2. **El triple de tiempo:** `python proyectos/p02_numeros/evolve.py --set race_sizes=128 --set
+2. **El triple de tiempo:** `python evolve.py --set race_sizes=128 --set
    race_seconds=60`
    - Qué debería pasar: la evolución sigue subiendo, despacio. **Medido: 93,97%** a los 60 s
      (91,89% a los 20 s); corregir errores, 97,97%. La evolución sigue haciendo 3 veces más
@@ -147,7 +147,7 @@ corrélas y fijate si te da parecido (el reloj es real: cambia un poco).
      segundo 1 y el 2.
    - Qué enseña: no es que a la evolución le falte un ratito; aprende mucho más lento por cada
      segundo de GPU.
-3. **Calificar con menos dibujos:** `python proyectos/p02_numeros/evolve.py --set race_sizes=128
+3. **Calificar con menos dibujos:** `python evolve.py --set race_sizes=128
    --set fitness_size=100`
    - Qué debería pasar: más generaciones (cada una mira menos), pero peor resultado. **Medido:
      2.864 generaciones** (contra 1.969) **y 89,46%** (contra 91,89%); nunca pasa el 90% en

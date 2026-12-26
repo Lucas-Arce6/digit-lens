@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import MAX_COORDINATE, MAX_POINTS, create_app
+from app.main import MAX_COORDINATE, MAX_POINTS, MAX_STROKES, create_app
 from digits.config import Config
 from digits.lens import Lens
 
@@ -94,6 +94,26 @@ def test_too_many_points_in_one_stroke_stops_at_the_stroke(client):
         "/api/predict", json={"width": 280, "height": 280, "strokes": many}
     ).json()["detail"]
     assert errors[0]["type"] == "too_long"
+
+
+def test_a_huge_request_is_refused_without_reading_it(client):
+    # Sin tope, un solo pedido de 20 MB suma más de 700 MB de memoria: el servidor gratis tiene
+    # 512 y se cae. Los topes de puntos no alcanzan: se revisan recién con todo el pedido leído.
+    huge = b'{"width": 280, "height": 280, "strokes": [[' + b"[1, 2], " * 125_000 + b"[1, 2]]]}"
+    assert client.post("/api/predict", content=huge).status_code == 413
+    # Aunque no avise cuánto pesa (lo manda de a pedazos).
+    pieces = (huge[i : i + 10_000] for i in range(0, len(huge), 10_000))
+    assert client.post("/api/predict", content=pieces).status_code == 413
+
+
+def test_the_longest_drawing_always_fits(client):
+    # Todos los trazos y todos los puntos que se permiten, con todos los decimales que puede
+    # mandar un navegador: lo tiene que contestar la red, no frenarlo el tope de tamaño.
+    each = MAX_POINTS // MAX_STROKES
+    point = [-12345.678901234567, 98765.432109876543]
+    longest = {"width": 4096, "height": 4096, "strokes": [[point] * each] * MAX_STROKES}
+    longest["strokes"][0] = [[10, 10], [200, 200]] + [point] * (each - 2)
+    assert client.post("/api/predict", json=longest).status_code == 200
 
 
 def test_coordinates_off_the_canvas_are_fine(client):

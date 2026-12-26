@@ -1,6 +1,6 @@
 """La evolución del Proyecto 1, con redes simples de MNIST en vez de autos (etapa 3).
 
-El mismo criadero de pilotos, pieza por pieza (ver `proyectos/p01_autos/autos/evolution.py`):
+El mismo criadero de pilotos, pieza por pieza (ver `neuroevolution-cars/autos/evolution.py`):
     1. puntaje (fitness): cada red adivina los mismos 1000 dibujos; menos error, más puntaje
     2. élite: las mejores pasan intactas a la generación siguiente
     3. torneo: para cada lugar que queda se sortean unas pocas redes; gana la de más puntaje

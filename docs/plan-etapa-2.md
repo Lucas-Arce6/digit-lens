@@ -17,11 +17,11 @@ sin el problema de los procesos en Windows).
 **Stack:** Python 3.13, PyTorch 2.15.0+cu132, torchvision 0.29.2+cu132 (solo para bajar MNIST),
 matplotlib 3.11, pytest. Sin dependencias nuevas.
 
-**Spec:** `proyectos/p02_numeros/docs/diseno.md` (sección "Cómo funciona": Datos, Red simple,
+**Spec:** `docs/diseno.md` (sección "Cómo funciona": Datos, Red simple,
 Red convolucional, Entrenamiento).
 
 ## Restricciones globales
-- Todo dentro de `proyectos/p02_numeros/` (autocontenido). Nada importa del Proyecto 1.
+- Todo dentro de `digit-lens/` (autocontenido). Nada importa del Proyecto 1.
 - Perillas solo en `Config`, con `--set campo=valor`. Semillas fijas (`torch.manual_seed` y
   `torch.Generator` sembrados). Rutas con `pathlib`.
 - MNIST en `data/mnist/`, checkpoints en `checkpoints/p02/`, corridas en `runs/p02/<red>/`
@@ -204,7 +204,7 @@ Red convolucional, Entrenamiento).
 ### Tarea 6: verificación y entrenamiento de verdad
 - [ ] `ruff check .` y `ruff format --check .` limpios; `python -m pytest -q` (todo el taller)
   pasa; los tests del Proyecto 2 tardan menos de un minuto.
-- [ ] `python proyectos/p02_numeros/train.py` y `... --set model=cnn` en la RTX 2060: anotar
+- [ ] `python train.py` y `... --set model=cnn` en la RTX 2060: anotar
   acierto, tiempo y examen corrido de cada red para el tour y el README. Meta: la CNN pasa el
   99% en test; si no, ajustar tamaños o épocas y decirlo.
 - [ ] Revisar cada gráfico con una captura. Revisión con el agente `revisor` y arreglos.

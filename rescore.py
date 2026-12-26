@@ -5,12 +5,11 @@ con la grilla de 28×28. Es como guardar las hojas del examen: se le pueden dar 
 (otra red) o leerlas con otros anteojos (otras perillas) y comparar las notas. La letra es la
 misma; lo único que cambia es quién corrige.
 
-Correr desde la carpeta neural_networks, con el .venv activado (o con el botón "Números: volver
-a corregir el examen" de VS Code):
+Correr desde la carpeta del repo, con el .venv activado:
 
-    python proyectos/p02_numeros/rescore.py --set center_drawing=no   # sin preparar el dibujo
-    python proyectos/p02_numeros/rescore.py --set pen_ratio=0.05      # redibujar con trazo fino
-    python proyectos/p02_numeros/rescore.py --model checkpoints/p02/cnn.pt   # otra red
+    python rescore.py --set center_drawing=no   # sin preparar el dibujo
+    python rescore.py --set pen_ratio=0.05      # redibujar con trazo fino
+    python rescore.py --model checkpoints/p02/cnn.pt   # otra red
 
 Corrige todos los dibujos del examen dos veces (A: la app de fábrica; B: con tus cambios) y
 muestra las dos notas lado a lado, número por número. Trabaja sobre una copia de la base en la

@@ -21,7 +21,7 @@ las aprobó Lucas con el diseño.
 **Spec:** `docs/diseno.md` (secciones "Cómo funciona", "La app" y "Dirección visual").
 
 ## Restricciones de todo el proyecto
-- Carpeta autocontenida `proyectos/p02_numeros/`: no importa nada del Proyecto 1.
+- Carpeta autocontenida `digit-lens/`: no importa nada del Proyecto 1.
 - Perillas en `Config` (`digits/config.py`); semillas fijas; rutas con `pathlib`.
 - Nombres de código en inglés; comentarios y docstrings en castellano.
 - Tests en CPU, sin internet, todo el Proyecto 2 en menos de un minuto; nombres `test_p02_*.py`.
@@ -82,8 +82,8 @@ achicar); el checkpoint con `state_dict`, `config`, `test_acc` y `shifted_acc`.
   dos capas, nada negativo) y `test_train_saves_where_out_says` (`--out modelos/x.pt` guarda ahí,
   con `shifted_acc` entre 0 y 1, y no en `checkpoints/`).
 - [ ] Verlos fallar; implementar `forward_maps` (y `forward` que la use) y `train.py --out`.
-- [ ] Entrenar la receta en la GPU con `--out proyectos/p02_numeros/models/cnn.pt`; anotar el
-  acierto. Excepción `!proyectos/p02_numeros/models/*.pt` en el `.gitignore` del taller.
+- [ ] Entrenar la receta en la GPU con `--out models/cnn.pt`; anotar el
+  acierto. Excepción `!models/*.pt` en el `.gitignore` del taller.
 - [ ] Botón "Números: entrenar la red de la app" en `launch.json`. Tests en verde y commit.
 
 ### Tarea 2: preparar el dibujo (`digits/preprocess.py`)

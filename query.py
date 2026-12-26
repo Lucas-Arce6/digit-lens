@@ -1,10 +1,9 @@
 """Etapa 5: una consola SQL de solo lectura, para hacerle tus propias preguntas a tus dibujos.
 
-Correr desde la carpeta neural_networks, con el .venv activado (o con el botón "Números: consola
-SQL" de VS Code):
+Correr desde la carpeta del repo, con el .venv activado:
 
-    python proyectos/p02_numeros/query.py          # consola: una consulta por línea, Enter vacío sale
-    python proyectos/p02_numeros/query.py "SELECT truth, COUNT(*) FROM drawings GROUP BY truth"
+    python query.py          # consola: una consulta por línea, Enter vacío sale
+    python query.py "SELECT truth, COUNT(*) FROM drawings GROUP BY truth"
 
 La base se abre de solo lectura: un DELETE o un DROP TABLE dan error y no borran nada. Así se
 puede practicar SQL sin miedo a romper los dibujos guardados.

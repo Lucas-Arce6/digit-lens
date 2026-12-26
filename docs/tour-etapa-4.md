@@ -6,7 +6,7 @@ controla y qué síntoma da si anda mal.
 ![La app: tu dibujo, lo que ve la red y qué número cree que es](etapa4-app.png)
 
 **Cómo abrirla:** en VS Code, el botón **"Números: la app"** (o
-`python proyectos/p02_numeros/serve.py`). Se abre el navegador en `http://127.0.0.1:8000`.
+`python serve.py`). Se abre el navegador en `http://127.0.0.1:8000`.
 Dibujás con el mouse (o el dedo, en una pantalla táctil) y la red contesta mientras dibujás.
 Para cortarla: el cuadrado rojo de VS Code o Ctrl+C.
 
@@ -52,7 +52,7 @@ Para cortarla: el cuadrado rojo de VS Code o Ctrl+C.
   agujeros).
 
 **Lo medido** con los 10.000 números de test de MNIST, redibujados en un lienzo de 280×280 como
-el de la app (`experimentos/p02_preparado.md`):
+el de la app (`docs/experiments/p02_preparado.md`):
 
 | El número en el lienzo | Con el preparado | Sin el preparado |
 |---|---|---|

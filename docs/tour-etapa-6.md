@@ -107,11 +107,10 @@ los hornos (medido: 37,5 s, y después 0,3 s por pedido). Mientras tanto, un car
 
 ## 8. El camarógrafo (`herramientas/p02_grabar.mjs`, solo en el taller)
 - **Qué hace:** abre la app en un Chromium sin ventana, dibuja un 9 con el "mouse" y graba cada
-  cuadro con su hora. ffmpeg arma el GIF del README y el video para LinkedIn. Como en los autos:
+  cuadro con su hora. ffmpeg arma el GIF del README y un video. Como en los autos:
   el GIF sale de la app de verdad, no de un editor de video.
 - **Por qué un 9:** con el círculo solo, la red dice "un 0, segura al 100%"; con el palo, "un 9".
-  Se ve la red cambiar de opinión, y de paso, que el 100% no es una probabilidad real (ver la
-  guía de entrevista).
+  Se ve la red cambiar de opinión, y de paso, que el 100% no es una probabilidad real.
 
 ## 9. El README
 - **Qué tiene, en orden:** el GIF, el link a la demo (avisando que puede tardar un minuto), qué

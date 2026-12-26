@@ -3,7 +3,7 @@
 Pregunta: con la misma red simple y el mismo tiempo de GPU, ¿cuánto se queda atrás la evolución
 del Proyecto 1 frente a corregir errores (backprop)? ¿Y depende del tamaño de la red?
 
-Cómo: `python proyectos/p02_numeros/evolve.py` (perillas de fábrica) en la RTX 2060, fp16.
+Cómo: `python evolve.py` (perillas de fábrica) en la RTX 2060, fp16.
 Para cada tamaño de red simple (8, 32, 128 y 512 neuronas) corren las dos formas de aprender,
 20 segundos de GPU cada una:
 - **corregir errores:** la red de la etapa 2 (Adam, `lr` 0.001, tandas de 128), sin tocar;
@@ -26,7 +26,7 @@ Lo que se hizo para que sea justo:
 
 Logs en `runs/p02/evolucion_fabrica/` (fuera de git): `carrera.csv` (un simulacro por fila),
 `resumen.csv` (una fila por corrida) y `carrera.png` (copiado a
-`proyectos/p02_numeros/docs/etapa3-carrera.png`).
+`docs/etapa3-carrera.png`).
 
 ## 1. El resultado
 

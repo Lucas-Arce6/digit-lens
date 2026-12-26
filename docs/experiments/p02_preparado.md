@@ -33,7 +33,7 @@ Lectura:
 El grosor del trazo (`pen_ratio`, solo en la app: acá los números ya traen su tinta), medido con
 trazos de prueba de un 1, un 7, un 0, un 8 y un 4: de 0,08 a 0,15 todos al 100%; con 0,03 la red
 duda (el 4 al 60%); con 0,3 el 8 pasa a ser un 0 y con 0,45 también el 4 (se tapan los agujeros).
-Detalle en `proyectos/p02_numeros/docs/tour-etapa-4.md`.
+Detalle en `docs/tour-etapa-4.md`.
 
 Lo que no mide: la letra de Lucas (eso es la etapa 5, con el modo examen) ni dibujos con el
 mouse de verdad; acá los números son de MNIST, solo cambiados de tamaño y de lugar.

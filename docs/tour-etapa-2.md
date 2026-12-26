@@ -51,7 +51,7 @@ con los dibujos corridos (41 s).
   validación a las 3 épocas, contra 96% con tandas de 128.
 - **Detalle técnico:** MNIST entero entra en la memoria de la GPU (43 MB): se sube una vez y las
   tandas se arman ahí mismo, sin el `DataLoader` de PyTorch (que en Windows trae problemas con
-  procesos y acá sería más lento). Buena pregunta de entrevista.
+  procesos y acá sería más lento).
 
 ## 3. Mover el papel (`move`, `random_moves` y `shifted`)
 - **Qué hace:** corre y gira cada dibujo, como mover la hoja antes de mostrársela a la red. Se usa
