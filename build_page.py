@@ -38,6 +38,9 @@ from digits.origin import check_origin
 STATIC = Path(__file__).resolve().parent / "app" / "static"
 PREVIEW = Path(__file__).resolve().parent / "docs" / "media" / "preview.png"
 EMPTY_API = '<meta name="digit-lens-api" content="">'
+# La barra de arriba y la pantalla de espera: las publica el portfolio (Lucas-Arce6.github.io) en el
+# mismo dominio que esta página. Si el archivo no está, la página anda igual, con su encabezado.
+FRAME = '<script src="/frame.js" data-project="digit-lens"></script>'
 TITLE = "digit-lens: draw a digit and see how a neural network reads it"
 SUMMARY = (
     "A convolutional network guesses while you draw, and shows what it sees, how sure it is and "
@@ -49,8 +52,9 @@ def build_page(api: str, out: Path, site: str | None = None, static: Path = STAT
     """Copia la página a `out` y le escribe la dirección de la API. Devuelve el index.html.
 
     `site` es la dirección donde va a quedar publicada: con ella se suman las etiquetas que usan
-    LinkedIn y compañía para mostrar la imagen y el título cuando alguien comparte el link. `out`
-    tiene que estar vacía o no existir: así nunca pisa una carpeta con otras cosas.
+    LinkedIn y compañía para mostrar la imagen y el título cuando alguien comparte el link, y la
+    barra del portfolio. `out` tiene que estar vacía o no existir: así nunca pisa una carpeta con
+    otras cosas.
     """
     api = check_origin(api)
     page = (static / "index.html").read_text(encoding="utf-8")
@@ -63,6 +67,7 @@ def build_page(api: str, out: Path, site: str | None = None, static: Path = STAT
     if site is not None:
         tags += share_tags(site.rstrip("/"))
         shutil.copyfile(PREVIEW, out / "preview.png")
+        page = page.replace("<body>", f"<body>\n  {FRAME}", 1)
     index = out / "index.html"
     index.write_text(page.replace(EMPTY_API, "\n  ".join(tags)), encoding="utf-8")
     return index

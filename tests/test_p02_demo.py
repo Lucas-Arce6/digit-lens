@@ -175,6 +175,17 @@ def test_page_shows_a_card_when_the_link_is_shared(tmp_path):
     assert "og:" not in plain  # sin --site, sin etiquetas para compartir
 
 
+def test_the_published_page_wears_the_frame_of_the_portfolio(tmp_path):
+    # /frame.js lo publica el portfolio, en el mismo dominio: la barra de arriba y la espera. Va
+    # primero, para que la barra aparezca con la página. En la compu no está, y no hace falta.
+    site = "https://lucas-arce6.github.io/digit-lens"
+    html = build_page.build_page(PAGES, tmp_path / "page", site).read_text(encoding="utf-8")
+    frame = '<script src="/frame.js" data-project="digit-lens"></script>'
+    assert html[html.index("<body>") :].splitlines()[1].strip() == frame
+    plain = build_page.build_page(PAGES, tmp_path / "sola").read_text(encoding="utf-8")
+    assert "/frame.js" not in plain and "/frame.js" not in INDEX
+
+
 def test_the_page_says_who_made_it_and_where_the_code_is():
     assert "Lucas Arce" in INDEX
     assert 'href="https://github.com/Lucas-Arce6/digit-lens"' in INDEX
@@ -254,6 +265,17 @@ def test_every_request_goes_to_the_api_address():
     # El único sin API es el de la compu: el de la ficha cuando la página y la API viven juntas.
     assert APP_JS.count('fetch("/api/model")') == 1
     assert "if (!REMOTE) {" in APP_JS
+
+
+def test_the_page_talks_to_the_frame():
+    # La barra cambia el idioma, y un link del portfolio puede pedirlo (?lang=es).
+    assert 'addEventListener("demo:lang", (event) => applyLanguage(event.detail));' in APP_JS
+    asked = APP_JS[APP_JS.index("function pickLanguage") :].split("\n}\n")[0]
+    assert asked.index('get("lang")') < asked.index("LANG_KEY")
+    # Mientras el servidor despierta, la grabación va en el lugar de la respuesta.
+    assert 'demoFrame?.wait(el.waiting, "server")' in APP_JS
+    css = (ROOT / "app" / "static" / "styles.css").read_text(encoding="utf-8")
+    assert "[data-framed] :is(.wordmark, .lang, .byline)" in css
 
 
 def test_every_element_app_js_uses_is_on_the_page():
