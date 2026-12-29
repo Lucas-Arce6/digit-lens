@@ -422,6 +422,7 @@ const el = {
   about: $("about"),
   demoNote: $("demo-note"),
   wakeNote: $("wake-note"),
+  waiting: $("waiting"),
   apiLink: $("api-link"),
   announce: $("announce"),
 };
@@ -469,6 +470,8 @@ function say(text) {
 }
 
 function pickLanguage() {
+  const asked = new URLSearchParams(location.search).get("lang"); // los links del portfolio lo piden
+  if (asked === "es" || asked === "en") return asked;
   try {
     const saved = localStorage.getItem(LANG_KEY);
     if (saved in TEXTS) return saved;
@@ -679,6 +682,23 @@ function schedulePrediction() {
   state.timer = setTimeout(sendPrediction, wait);
 }
 
+/** Manda el dibujo. Render puede retener el pedido mientras despierta, en vez de rechazarlo: si
+ * tarda, se avisa igual que al abrir. */
+async function askPrediction() {
+  if (!REMOTE) return postJson("/api/predict", drawingBody());
+  const notice = setTimeout(() => {
+    state.waking = true;
+    showWaking();
+  }, WAKE_NOTICE_MS);
+  try {
+    return await postJson("/api/predict", drawingBody());
+  } finally {
+    clearTimeout(notice);
+    state.waking = false;
+    if (state.problem === "waking") state.problem = null;
+  }
+}
+
 async function sendPrediction() {
   state.timer = null;
   if (!state.dirty || state.strokes.length === 0 || state.view !== "draw") return;
@@ -693,7 +713,7 @@ async function sendPrediction() {
   const announceThis = state.finalPending && state.pointerId === null;
   renderConfirm();
   try {
-    const response = await postJson("/api/predict", drawingBody());
+    const response = await askPrediction();
     if (generation !== state.generation) return; // es de un dibujo que ya no está
     if (response.status === 422) {
       const tooBig = await isTooBig(response);
@@ -726,6 +746,7 @@ async function sendPrediction() {
   } finally {
     state.inFlight = false;
     if (state.dirty) schedulePrediction();
+    renderVerdict(); // si la respuesta era de un dibujo que ya no está, igual se saca el aviso
     renderConfirm();
   }
 }
@@ -763,7 +784,25 @@ function renderResult() {
   renderConfirm();
 }
 
+/** La demo publicada, mientras el servidor despierta: la grabación del portfolio (frame.js) va en
+ * el lugar de la respuesta. El lienzo queda libre: lo que se dibuje, sale apenas conteste. */
+let waiting = null;
+let waitingFor = null; // el state.problem que ya se mostró
+function renderWaiting() {
+  if (state.problem === waitingFor) return;
+  waitingFor = state.problem;
+  if (waitingFor === "offline") {
+    waiting?.fail(); // no despertó: lo dice, y la grabación queda
+    return;
+  }
+  waiting?.done();
+  waiting = null;
+  if (waitingFor === "waking") waiting = window.demoFrame?.wait(el.waiting, "server") ?? null;
+  el.bench.classList.toggle("asleep", waiting !== null);
+}
+
 function renderVerdict() {
+  renderWaiting();
   const result = state.result;
   el.wakeNote.hidden = state.problem !== "waking";
   if (state.problem) {
@@ -948,6 +987,7 @@ function renderDemoNote(info) {
 async function loadModel() {
   if (state.loadingModel) return;
   state.loadingModel = true;
+  if (state.problem === "offline") state.problem = null; // se prueba de nuevo
   try {
     state.model = await fetchModel();
     if (state.problem === "waking") state.problem = null;
@@ -1015,7 +1055,7 @@ async function wakeAgain() {
   try {
     await waitForServer();
     state.problem = null;
-    renderVerdict();
+    renderResult(); // todo, no solo el texto: la grilla pudo estar tapada por la grabación
     if (state.strokes.length > 0) {
       state.dirty = true; // el dibujo que no llegó: ahora sí
       schedulePrediction();
@@ -1444,8 +1484,9 @@ function renderExamsTable(report) {
 function alignPageGrid() {
   const box = el.padBox.getBoundingClientRect();
   if (box.width === 0) return; // el lienzo está escondido (pestaña "Tu letra")
-  const x = (((box.left + window.scrollX + 1.5 - 1) % SQ) + SQ) % SQ;
-  const y = (((box.top + window.scrollY + 1.5 - 1) % SQ) + SQ) % SQ;
+  const page = document.body.getBoundingClientRect(); // la barra del portfolio la baja un poco
+  const x = (((box.left - page.left + 1.5 - 1) % SQ) + SQ) % SQ;
+  const y = (((box.top - page.top + 1.5 - 1) % SQ) + SQ) % SQ;
   document.body.style.setProperty("--grid-x", `${x}px`);
   document.body.style.setProperty("--grid-y", `${y}px`);
 }
@@ -1504,6 +1545,7 @@ function start() {
   for (const button of document.querySelectorAll("[data-lang]")) {
     button.addEventListener("click", () => applyLanguage(button.dataset.lang));
   }
+  addEventListener("demo:lang", (event) => applyLanguage(event.detail)); // la barra del portfolio
   document.addEventListener("keydown", onKeyDown);
   window.addEventListener("hashchange", () => showView(viewFromHash()));
   // Si cambia el tamaño (girar el celular, achicar la ventana), se redibuja todo a la medida.

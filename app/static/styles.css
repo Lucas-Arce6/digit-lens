@@ -50,7 +50,8 @@ html {
 
 body {
   margin: 0;
-  min-height: 100vh; /* la hoja cuadriculada llega hasta abajo aunque la pestaña sea corta */
+  /* La hoja cuadriculada llega hasta abajo aunque la pestaña sea corta. */
+  min-height: calc(100vh - var(--frame-bar, 0px));
   background-color: var(--paper);
   background-image: var(--grid-lines);
   background-size: var(--sq) var(--sq);
@@ -137,6 +138,15 @@ h1 {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--paper);
+}
+
+/* Con la barra del portfolio arriba (frame.js), lo que ella ya tiene no se repite. */
+[data-framed] :is(.wordmark, .lang, .byline) {
+  display: none;
+}
+
+[data-framed] h1 {
+  margin-top: 0;
 }
 
 /* --- Botones: etiquetas dibujadas con lápiz --- */
@@ -348,6 +358,24 @@ figcaption,
   font-weight: 700;
 }
 
+/* Mientras el servidor de la demo despierta, la grabación ocupa el lugar de la respuesta. */
+.waiting {
+  display: none;
+}
+
+.asleep .waiting {
+  display: block;
+  position: relative;
+  flex: 1 1 calc(var(--sq) * 14);
+  max-width: calc(var(--sq) * 30);
+  height: calc(var(--sq) * 16);
+  margin-top: calc(var(--sq) * 2); /* empieza a la altura del lienzo */
+}
+
+.asleep :is(.panel-seen, .panel-answer) {
+  display: none;
+}
+
 /* --- Por dentro: las lupitas --- */
 .inside {
   margin-top: calc(var(--sq) * 4);
@@ -483,6 +511,11 @@ figcaption,
 
   .tiles {
     gap: 12px;
+  }
+
+  .asleep .waiting {
+    height: calc(var(--sq) * 14);
+    margin-top: 0;
   }
 }
 
