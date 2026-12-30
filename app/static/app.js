@@ -1,13 +1,14 @@
 /* digit-lens: dibujar, pedirle a la red que adivine y mostrar lo que vio.
 
-   Sin framework, en siete partes:
+   Sin framework, en ocho partes:
    1. Textos en castellano e inglés (TEXTS) y el botón para cambiar de idioma.
    2. El lienzo: los trazos con pointer events (mouse, lápiz y dedo).
    3. Los pedidos a la API: como mucho uno cada 150 ms y nunca dos a la vez.
    4. Dibujar la respuesta: el número, las barras, la grilla de 28×28 y las lupitas.
    5. (Etapa 5) Las pestañas y "¿acertó?": guardar el dibujo con la respuesta correcta.
    6. (Etapa 5) El examen: pide un número por turno y no muestra nada hasta el final.
-   7. (Etapa 5) Tu letra: el boletín que arman las consultas SQL. */
+   7. (Etapa 5) Tu letra: el boletín que arman las consultas SQL.
+   8. El ejemplo que se dibuja solo al abrir, y la lupa que une el dibujo con lo que ve la red. */
 
 "use strict";
 
@@ -26,22 +27,24 @@ const VIEWS = { "#dibujar": "draw", "#examen": "exam", "#tu-letra": "report" };
 const TEXTS = {
   es: {
     langGroup: "Idioma",
-    title: "Dibujá un número y mirá cómo lo ve la red",
-    lead: "Una red neuronal convolucional adivina mientras dibujás. No hace falta apretar nada.",
+    title: "Dibujá un número",
+    lead: "Una red neuronal chica lo lee mientras dibujás.",
+    leadMore: "Mirá la imagen que recibe, qué tan segura está y qué se enciende adentro.",
+    sampleCaption: "Un ejemplo",
     drawCaption: "Tu dibujo",
     padAria: "Lienzo para dibujar un número",
     padHint: "Dibujá acá un número del 0 al 9",
-    undo: "Deshacer trazo",
+    undo: "Deshacer",
     clear: "Borrar",
     seenCaption: "Lo que ve la red",
     seenAria: "La imagen de 28 por 28 cuadraditos que recibe la red",
     seenNote:
-      "28 × 28 cuadraditos: tu número recortado, achicado y centrado como los de MNIST, " +
-      "con los que aprendió.",
+      "28 × 28 cuadraditos, con tu número siempre recortado y centrado. Probá con uno chiquito " +
+      "en una esquina: también lo lee.",
     rawNote:
       "El preparado del dibujo está apagado (center_drawing=no): la red ve el lienzo " +
       "entero, achicado tal cual.",
-    answerCaption: "Qué número cree que es",
+    answerCaption: "Su respuesta",
     barsAria: "Confianza para cada número",
     barsNote: "Cada cuadradito de una barra es un 10%.",
     waiting: "Empezá a dibujar y acá aparece su respuesta.",
@@ -60,28 +63,36 @@ const TEXTS = {
     demoLink: "el código en GitHub",
     tooBig: "El dibujo tiene demasiados puntos. Deshacé algún trazo o borralo.",
     rejected: "La app no pudo leer este dibujo. Borralo y probá de nuevo.",
-    insideTitle: "Por dentro: las lupitas",
+    insideTitle: "Lo que se enciende adentro",
     insideLead:
       "Entre la grilla y la respuesta, la red pasa tu número por dos capas de lupitas. " +
       "Cada lupita busca un rasgo y se enciende (más tinta) donde lo encuentra.",
     layer1Title: (n) => `Primera capa: ${n} lupitas de 3 × 3`,
     layer1Note:
-      "Arriba de cada mapa, lo que busca su lupita: azul, quiere tinta; naranja, quiere fondo.",
+      "Al costado de cada mapa, lo que busca su lupita: azul, quiere tinta; naranja, quiere fondo.",
     layer1Aria: (n) => `Los mapas de las ${n} lupitas de la primera capa`,
     layer2Title: (n) => `Segunda capa: ${n} lupitas`,
     layer2Note:
-      "Miran los mapas de la primera capa, achicados a 14 × 14, y combinan rasgos: una " +
-      "curva arriba, una raya al costado.",
+      "Miran los mapas de la primera capa, achicados a la mitad, y combinan rasgos: una curva " +
+      "arriba, una raya al costado.",
     layer2Aria: (n) => `Los mapas de las ${n} lupitas de la segunda capa`,
     insideEnd:
       "La última capa junta todos estos mapas y reparte la confianza entre los 10 números.",
     about: (params, acc, tests) =>
-      `Red convolucional de ${params} números ajustables, entrenada en PyTorch con los ` +
+      `Es una red convolucional de ${params} números ajustables, entrenada en PyTorch con los ` +
       `números escritos a mano de MNIST.` +
       (acc ? ` En un examen con ${tests} números que nunca vio, acierta el ${acc}.` : ""),
-    apiLink: "La API, documentada por FastAPI",
+    aboutTitle: "Qué tan bien lee",
+    aboutMine:
+      "De 100 números escritos por mí, en un examen a ciegas, leyó bien 88. Lo que más le cuesta " +
+      "son mis 1: los hago con una bandera larga, y algunos los toma por 7.",
+    aboutFound:
+      "Lo que descubrí: preparar el dibujo importa más que la red. El mismo número chico en una " +
+      "esquina se lee bien el 99% de las veces, o el 7% si no se lo recorta y se lo centra.",
+    aboutCode: "El código y las mediciones",
+    apiLink: "Su API",
     code: "El código en GitHub",
-    otherProjects: "Mis otros proyectos:",
+    otherProjects: "Mis otros proyectos",
     // Etapa 5
     tabsAria: "Partes de la app",
     tabDraw: "Dibujar",
@@ -175,22 +186,24 @@ const TEXTS = {
   },
   en: {
     langGroup: "Language",
-    title: "Draw a digit and see how the network sees it",
-    lead: "A convolutional neural network guesses while you draw. No need to press anything.",
+    title: "Draw a digit",
+    lead: "A small neural network reads it while you draw.",
+    leadMore: "See the image it gets, how sure it is and what lights up inside.",
+    sampleCaption: "An example",
     drawCaption: "Your drawing",
     padAria: "Canvas to draw a digit",
     padHint: "Draw a digit from 0 to 9 here",
-    undo: "Undo stroke",
+    undo: "Undo",
     clear: "Clear",
     seenCaption: "What the network sees",
     seenAria: "The 28 by 28 square image the network receives",
     seenNote:
-      "28 × 28 squares: your digit cropped, shrunk and centered like the MNIST digits it " +
-      "learned from.",
+      "28 × 28 squares, with your digit always cropped and centered. Try a tiny one in a corner: " +
+      "it reads that too.",
     rawNote:
       "Drawing preparation is off (center_drawing=no): the network sees the whole canvas, " +
       "shrunk as it is.",
-    answerCaption: "Which digit it thinks it is",
+    answerCaption: "Its answer",
     barsAria: "Confidence for each digit",
     barsNote: "Each square of a bar is 10%.",
     waiting: "Start drawing and its answer shows up here.",
@@ -208,26 +221,34 @@ const TEXTS = {
     demoLink: "the code on GitHub",
     tooBig: "The drawing has too many points. Undo a stroke or clear it.",
     rejected: "The app couldn't read this drawing. Clear it and try again.",
-    insideTitle: "Inside: the lenses",
+    insideTitle: "What lights up inside",
     insideLead:
       "Between the grid and the answer, the network passes your digit through two layers " +
       "of lenses. Each lens looks for one feature and lights up (more ink) where it finds it.",
     layer1Title: (n) => `First layer: ${n} lenses of 3 × 3`,
-    layer1Note: "Above each map, what its lens looks for: blue wants ink, orange wants background.",
+    layer1Note: "Beside each map, what its lens looks for: blue wants ink, orange wants background.",
     layer1Aria: (n) => `Maps of the ${n} lenses of the first layer`,
     layer2Title: (n) => `Second layer: ${n} lenses`,
     layer2Note:
-      "They look at the first layer's maps, shrunk to 14 × 14, and combine features: a curve " +
-      "on top, a stroke on the side.",
+      "They look at the first layer's maps, shrunk to half the size, and combine features: a " +
+      "curve on top, a stroke on the side.",
     layer2Aria: (n) => `Maps of the ${n} lenses of the second layer`,
     insideEnd: "The last layer gathers all these maps and splits its confidence across the 10 digits.",
     about: (params, acc, tests) =>
-      `A convolutional network with ${params} adjustable numbers, trained in PyTorch on ` +
+      `It's a convolutional network with ${params} adjustable numbers, trained in PyTorch on ` +
       `MNIST's handwritten digits.` +
       (acc ? ` On a test of ${tests} digits it never saw, it gets ${acc} right.` : ""),
-    apiLink: "The API, documented by FastAPI",
+    aboutTitle: "How well it reads",
+    aboutMine:
+      "Out of 100 digits in my own handwriting, in a blind test, it read 88. Its weak spot is my " +
+      "1s: I write them with a long flag on top, and it takes some of them for 7s.",
+    aboutFound:
+      "What I found: preparing the drawing matters more than the network. The same small digit in " +
+      "a corner is read right 99% of the time, or 7% if it isn't cropped and centered.",
+    aboutCode: "The code and the measurements",
+    apiLink: "Its API",
     code: "Code on GitHub",
-    otherProjects: "My other projects:",
+    otherProjects: "My other projects",
     // Stage 5
     tabsAria: "Parts of the app",
     tabDraw: "Draw",
@@ -330,6 +351,7 @@ const API = (document.querySelector('meta[name="digit-lens-api"]')?.content || "
 );
 const REMOTE = API !== "";
 const REPO_URL = "https://github.com/Lucas-Arce6/digit-lens";
+const PORTFOLIO = { en: "https://lucas-arce6.github.io/", es: "https://lucas-arce6.github.io/es/" };
 // El plan gratis de Render se duerme y tarda cerca de un minuto en despertar. Si la ficha de la
 // red no llega en 2,5 s, se avisa; si falla, se reintenta cada 5 s, hasta 3 minutos. Cada
 // intento espera como mucho 20 s: una conexión colgada no frena la cuenta de los 3 minutos.
@@ -346,6 +368,7 @@ const state = {
   view: "draw", // "draw", "exam" o "report": la pestaña elegida
   strokes: [], // cada trazo: puntos [x, y] como fracción del lienzo (de 0 a 1)
   current: null, // el trazo que se está dibujando
+  sample: false, // lo que está en el lienzo es el ejemplo del principio, no un dibujo de la persona
   pointerId: null, // el dedo (o mouse) que dibuja: uno por vez
   model: null, // la ficha de /api/model
   loadingModel: false,
@@ -373,6 +396,12 @@ const el = {
   pad: $("pad"),
   padBox: $("pad-box"),
   hint: $("pad-hint"),
+  drawCaption: $("draw-caption"),
+  lens: $("lens"),
+  lensBeam: $("lens-beam"),
+  lensEdges: $("lens-edges"),
+  lensCrop: $("lens-crop"),
+  lensFit: $("lens-fit"),
   undo: $("undo"),
   clear: $("clear"),
   seenPanel: $("seen-panel"),
@@ -424,6 +453,7 @@ const el = {
   wakeNote: $("wake-note"),
   waiting: $("waiting"),
   apiLink: $("api-link"),
+  more: $("more"),
   announce: $("announce"),
 };
 
@@ -433,10 +463,7 @@ const COLOR = {
   accent: cssColor("--accent"),
   negative: cssColor("--negative"),
   grid: cssColor("--grid"),
-  gridStrong: cssColor("--grid-strong"),
-  ink: cssColor("--ink"),
 };
-const SQ = parseFloat(cssColor("--sq"));
 
 function rgb(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -499,6 +526,8 @@ function applyLanguage(lang) {
   for (const button of document.querySelectorAll("[data-lang]")) {
     button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
   }
+  el.more.href = PORTFOLIO[lang];
+  renderDrawCaption();
   renderModel();
   renderVerdict();
   renderConfirm();
@@ -583,6 +612,7 @@ function onPointerDown(event) {
   } catch {
     // sin captura, el trazo termina si sale del lienzo: se puede dibujar igual
   }
+  if (state.sample) clearDrawing(); // el primer trazo de la persona borra el ejemplo
   state.pointerId = event.pointerId;
   state.current = [padPoint(event)];
   state.strokes.push(state.current);
@@ -604,6 +634,7 @@ function onPointerMove(event) {
     drawSegment(last, point);
     state.current.push(point);
   }
+  drawLens();
   schedulePrediction();
 }
 
@@ -622,6 +653,8 @@ function drawingChanged() {
   el.hint.hidden = !empty;
   el.undo.disabled = empty;
   el.clear.disabled = empty;
+  renderDrawCaption();
+  drawLens();
   if (empty) {
     state.result = null;
     if (state.problem !== "waking") state.problem = null; // el cartel sigue hasta que despierte
@@ -635,6 +668,7 @@ function drawingChanged() {
 
 function undoStroke() {
   if (state.pointerId !== null || state.strokes.length === 0) return;
+  if (state.sample) return clearDrawing(); // el ejemplo se va entero: no es un dibujo a corregir
   state.strokes.pop();
   state.generation++;
   state.finalPending = true;
@@ -644,6 +678,8 @@ function undoStroke() {
 
 function clearDrawing() {
   if (state.pointerId !== null) return;
+  cancelAnimationFrame(sampleFrame);
+  state.sample = false;
   state.strokes = [];
   state.generation++;
   state.dirty = false; // no queda nada por pedir ni por anunciar
@@ -803,6 +839,7 @@ function renderWaiting() {
 
 function renderVerdict() {
   renderWaiting();
+  drawLens(); // con un problema no hay rayas: la grilla que se ve es la de un dibujo anterior
   const result = state.result;
   el.wakeNote.hidden = state.problem !== "waking";
   if (state.problem) {
@@ -877,7 +914,7 @@ function drawSeen() {
   // La cuadrícula: la fina, una línea por cuadradito de la red, y la del cuaderno cada dos.
   for (let k = 1; k < 28; k++) {
     const at = Math.round(k * cell) + 0.5;
-    seenCtx.strokeStyle = k % 2 === 0 ? COLOR.grid : "rgba(214, 228, 239, 0.55)";
+    seenCtx.strokeStyle = k % 2 === 0 ? COLOR.grid : "rgba(211, 226, 239, 0.6)";
     seenCtx.lineWidth = 1;
     seenCtx.beginPath();
     seenCtx.moveTo(at, 0);
@@ -928,6 +965,7 @@ function buildTiles() {
       const tile = document.createElement("figure");
       tile.className = "tile";
       if (index === 0) {
+        // El cuadradito de lo que busca va antes que su mapa, a su izquierda.
         const kernel = document.createElement("canvas");
         kernel.className = "kernel";
         kernel.width = kernel.height = 3;
@@ -990,12 +1028,14 @@ async function loadModel() {
   if (state.problem === "offline") state.problem = null; // se prueba de nuevo
   try {
     state.model = await fetchModel();
-    if (state.problem === "waking") state.problem = null;
+    const slept = state.problem === "waking";
+    if (slept) state.problem = null;
     buildTiles();
     renderModel();
     el.tabs.hidden = !state.model.saving; // sin base no hay examen ni boletín
     showView(viewFromHash());
     renderResult();
+    if (slept && state.sample) playSample(); // de nuevo, ahora con la red contestando
     // Lo que dibujaste mientras despertaba el servidor: ahora sí, que lo lea.
     if (state.strokes.length > 0 && !state.result) schedulePrediction();
   } catch {
@@ -1104,7 +1144,7 @@ function showView(view) {
   requestAnimationFrame(() => {
     redrawPad();
     if (view === "draw") drawSeen();
-    alignPageGrid();
+    drawLens();
   });
 }
 
@@ -1114,6 +1154,7 @@ function renderConfirm() {
     state.view === "draw" &&
     Boolean(state.model && state.model.saving) &&
     Boolean(state.result) &&
+    !state.sample && // el ejemplo no se guarda: no lo dibujó nadie
     !state.problem;
   el.confirm.hidden = !ready;
   if (!ready) return;
@@ -1139,7 +1180,7 @@ function buildDigitKeys() {
 
 /** Guarda el dibujo con la respuesta correcta y deja el lienzo listo para el siguiente. */
 async function saveDrawing(truth) {
-  if (state.saving || !state.result || state.strokes.length === 0) return;
+  if (state.saving || state.sample || !state.result || state.strokes.length === 0) return;
   state.saving = true;
   renderConfirm();
   try {
@@ -1251,7 +1292,6 @@ async function submitTurn() {
   } finally {
     state.examBusy = false;
     renderExam();
-    if (state.exam && state.exam.done) requestAnimationFrame(alignPageGrid);
   }
 }
 
@@ -1419,7 +1459,6 @@ function showTip(row) {
   el.tip.hidden = false;
   const chart = el.digitRows.getBoundingClientRect();
   const box = row.getBoundingClientRect();
-  el.tip.style.left = `${SQ * 11}px`;
   el.tip.style.top = `${box.bottom - chart.top + 4}px`;
 }
 
@@ -1480,15 +1519,114 @@ function renderExamsTable(report) {
   );
 }
 
-/** Corre la cuadrícula de la página para que sus líneas sigan las del lienzo. */
-function alignPageGrid() {
-  const box = el.padBox.getBoundingClientRect();
-  if (box.width === 0) return; // el lienzo está escondido (pestaña "Tu letra")
-  const page = document.body.getBoundingClientRect(); // la barra del portfolio la baja un poco
-  const x = (((box.left - page.left + 1.5 - 1) % SQ) + SQ) % SQ;
-  const y = (((box.top - page.top + 1.5 - 1) % SQ) + SQ) % SQ;
-  document.body.style.setProperty("--grid-x", `${x}px`);
-  document.body.style.setProperty("--grid-y", `${y}px`);
+// --- 8. El ejemplo y la lupa ----------------------------------------------------------------
+/** Un 9 a mano alzada, chico y corrido: el círculo y, en otro trazo, el palo. Con el círculo solo,
+ * la red dice 0. */
+const SAMPLE = {
+  strokes: [
+    Array.from({ length: 40 }, (_, i) => {
+      const turn = -0.12 * Math.PI - (i / 39) * 2.08 * Math.PI; // un poco más que una vuelta
+      const wobble = 1 + 0.035 * Math.sin(i * 0.75);
+      return [0.33 + 0.105 * wobble * Math.cos(turn), 0.5 + 0.095 * wobble * Math.sin(turn)];
+    }),
+    Array.from({ length: 22 }, (_, i) => [0.435 - 0.045 * (i / 21) ** 2, 0.47 + 0.33 * (i / 21)]),
+  ],
+  // Cuándo empieza y cuándo termina cada trazo, en milisegundos: en el medio se lee el 0.
+  times: [[350, 1250], [2150, 2650]],
+};
+let sampleFrame = 0;
+
+/** Al abrir, la página dibuja sola el ejemplo, como lo haría una persona. */
+function playSample() {
+  clearDrawing();
+  state.sample = true;
+  renderDrawCaption();
+  const started = performance.now();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const step = () => {
+    const now = calm ? Infinity : performance.now() - started;
+    let grew = false;
+    SAMPLE.strokes.forEach((points, i) => {
+      const [from, to] = SAMPLE.times[i];
+      const share = Math.min(1, (now - from) / (to - from));
+      if (!(share > 0)) return;
+      const shown = points.slice(0, Math.max(1, Math.round(share * points.length)));
+      if (shown.length === (state.strokes[i] ?? []).length) return;
+      state.strokes[i] = shown;
+      grew = true;
+    });
+    if (grew) {
+      redrawPad();
+      drawingChanged();
+    }
+    if (now < SAMPLE.times.at(-1)[1]) sampleFrame = requestAnimationFrame(step);
+  };
+  step();
+}
+
+function renderDrawCaption() {
+  el.drawCaption.textContent = t(state.sample ? "sampleCaption" : "drawCaption");
+}
+
+/** El rectángulo que ocupa la tinta en la grilla de 28×28, en cuadraditos. */
+function inkOnGrid(image) {
+  let [left, top, right, bottom] = [28, 28, 0, 0];
+  image.forEach((ink, i) => {
+    if (ink === 0) return;
+    const [col, row] = [i % 28, Math.floor(i / 28)];
+    [left, top] = [Math.min(left, col), Math.min(top, row)];
+    [right, bottom] = [Math.max(right, col + 1), Math.max(bottom, row + 1)];
+  });
+  return { left, top, right, bottom };
+}
+
+/** La lupa: un recuadro alrededor de lo que se recorta del dibujo y dos rayas hasta donde termina en
+ * la grilla de la red. Sigue al trazo; las rayas aparecen con la respuesta. */
+function drawLens() {
+  const base = el.bench.getBoundingClientRect();
+  const [pad, seen] = [el.pad, el.seen].map((one) => one.getBoundingClientRect());
+  const drawn = state.view === "draw" && state.strokes.length > 0 && base.width > 0;
+  el.lens.toggleAttribute("hidden", !drawn);
+  if (!drawn) return;
+
+  const whole = state.model && !state.model.center_drawing; // sin el preparado va el lienzo entero
+  const points = whole ? [[0, 0], [1, 1]] : state.strokes.flat();
+  const pen = whole ? 0 : PEN_ON_SCREEN / 2 + 0.012; // la tinta sobresale de la línea, y un poco de aire
+  const inside = (value) => Math.min(1, Math.max(0, value));
+  const [xs, ys] = [0, 1].map((axis) => points.map((point) => point[axis]));
+  const from = {
+    left: pad.left - base.left + inside(Math.min(...xs) - pen) * pad.width,
+    right: pad.left - base.left + inside(Math.max(...xs) + pen) * pad.width,
+    top: pad.top - base.top + inside(Math.min(...ys) - pen) * pad.height,
+    bottom: pad.top - base.top + inside(Math.max(...ys) + pen) * pad.height,
+  };
+  place(el.lensCrop, from);
+
+  const reads = Boolean(state.result) && !state.problem && seen.width > 0;
+  for (const one of [el.lensBeam, el.lensEdges, el.lensFit]) one.toggleAttribute("hidden", !reads);
+  if (!reads) return;
+  const ink = whole ? { left: 0, top: 0, right: 28, bottom: 28 } : inkOnGrid(state.result.image);
+  const cell = seen.width / 28;
+  const to = {
+    left: seen.left - base.left + ink.left * cell,
+    right: seen.left - base.left + ink.right * cell,
+    top: seen.top - base.top + ink.top * cell,
+    bottom: seen.top - base.top + ink.bottom * cell,
+  };
+  place(el.lensFit, to);
+  // De costado en la compu; en el celular, lo que ve la red está abajo.
+  const beside = seen.left >= pad.right;
+  const [a, b, c, d] = beside
+    ? [[from.right, from.top], [to.left, to.top], [to.left, to.bottom], [from.right, from.bottom]]
+    : [[from.left, from.bottom], [to.left, to.top], [to.right, to.top], [from.right, from.bottom]];
+  el.lensBeam.setAttribute("points", [a, b, c, d].join(" "));
+  el.lensEdges.setAttribute("d", `M${a}L${b}M${d}L${c}`);
+}
+
+function place(rect, { left, top, right, bottom }) {
+  for (const [name, value] of Object.entries({ x: left, y: top, width: right - left, height: bottom - top })) {
+    rect.setAttribute(name, value);
+  }
 }
 
 /** Enter, Escape, Ctrl+Z y las teclas del 0 al 9, según la pestaña. */
@@ -1526,7 +1664,6 @@ function start() {
   applyLanguage(pickLanguage());
   redrawPad();
   renderResult();
-  alignPageGrid();
 
   el.pad.addEventListener("pointerdown", onPointerDown);
   el.pad.addEventListener("pointermove", onPointerMove);
@@ -1552,11 +1689,10 @@ function start() {
   new ResizeObserver(() => {
     redrawPad();
     drawSeen();
-    alignPageGrid();
-  }).observe(el.padBox);
-  window.addEventListener("resize", alignPageGrid);
-  document.fonts.ready.then(alignPageGrid);
+    drawLens();
+  }).observe(el.bench);
 
+  if (viewFromHash() === "draw") playSample();
   loadModel();
 }
 
