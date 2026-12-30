@@ -158,7 +158,13 @@ def test_page_knows_where_the_api_is(tmp_path):
     assert '<meta name="digit-lens-api" content="https://digit-lens.onrender.com">' in html
     assert build_page.EMPTY_API not in html
     # Todo lo demás viaja tal cual: el código, los estilos y la letra.
-    for name in ("app.js", "styles.css", "fonts/recursive-latin.woff2", "fonts/OFL.txt"):
+    for name in (
+        "app.js",
+        "styles.css",
+        "fonts/recursive-latin.woff2",
+        "fonts/Recursive-OFL.txt",
+        "fonts/Archivo.woff2",
+    ):
         assert (tmp_path / "page" / name).read_bytes() == (build_page.STATIC / name).read_bytes()
 
 
@@ -275,7 +281,7 @@ def test_the_page_talks_to_the_frame():
     # Mientras el servidor despierta, la grabación va en el lugar de la respuesta.
     assert 'demoFrame?.wait(el.waiting, "server")' in APP_JS
     css = (ROOT / "app" / "static" / "styles.css").read_text(encoding="utf-8")
-    assert "[data-framed] :is(.wordmark, .lang, .byline)" in css
+    assert "[data-framed] .masthead" in css
 
 
 def test_every_element_app_js_uses_is_on_the_page():

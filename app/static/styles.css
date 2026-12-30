@@ -1,223 +1,165 @@
-/* digit-lens: una hoja de cuaderno cuadriculado.
-   Papel claro, cuadrícula celeste, tinta azul de birome como único acento. Una sola familia
-   (Recursive, OFL): lineal para la interfaz y "casual" (como escrita con fibra) para lo que va
-   escrito a mano en el cuaderno: el título y los números. Colores de digits/theme.py, validados
-   con el script de dataviz. */
+/* "La hoja cuadriculada en la sala": el fondo es la sala del proyecto en el portfolio y, al centro,
+   una hoja de cuaderno. Todo se apoya en sus cuadraditos: el lienzo mide 14, cada barra vale un 10%
+   por cuadradito y los mapas de las lupitas van a escala (los de 14 × 14 miden la mitad que los de
+   28 × 28).
+
+   - Dos letras, dos voces. Archivo es la página: títulos, textos y botones. La manuscrita
+     (Recursive, en su versión "casual") es solo para los números.
+   - Azul de birome: la tinta. Lo que se dibuja, lo que ve la red y lo que contesta.
+   - Lápiz: las otras barras y las rayas de la lupa, que son de construcción.
+   - Naranja oscuro: "acá quiero fondo" en las lupitas, y lo que leyó mal en el examen. */
 
 @font-face {
-  font-family: "Recursive";
+  font-family: Recursive;
   src: url("fonts/recursive-latin.woff2") format("woff2");
   font-weight: 300 800;
-  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Archivo;
+  src: url("fonts/Archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
 }
 
 :root {
-  --sq: 20px; /* un cuadradito del cuaderno (5 mm en pantalla, más o menos) */
-  --paper: #f7f5ef;
-  --grid: #d6e4ef;
-  --grid-strong: #bcd0e0;
+  --room: #d9772a; /* el color del proyecto en el portfolio */
+  --night: #052a33; /* lo que se escribe sobre la sala */
+  --paper: #fdfeff;
+  --grid: #d3e2ef;
+  --grid-strong: #a9c3d8;
   --ink: #1d2733;
-  --ink-soft: #5b6675;
-  --accent: #2350c4; /* birome azul: el trazo, el número elegido y su barra */
-  --pencil: #7a8595; /* lápiz: las otras barras */
-  --negative: #c8661a; /* naranja: solo para "acá quiero fondo" en las lupitas */
-  --hover: #eaf0f6;
-  --grid-lines:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  --box: calc(var(--sq) * 14); /* el lienzo y la grilla de la red: 14 cuadraditos = 280 px */
-  --tile: 84px; /* el mapa de una lupita de la primera capa: 3 px por cuadradito */
-  --casual: "CASL" 1;
-  --linear: "CASL" 0;
-}
+  --ink-soft: #566172;
+  --accent: #2350c4; /* birome */
+  --pencil: #7a8595;
+  --negative: #b4540f;
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  --pad: clamp(18px, 2.8vw, 44px);
+  --across: 49; /* cuántos cuadraditos tiene la hoja de ancho */
+  --sq: 25px; /* para un navegador sin round() */
+  --side: calc((100% - var(--sq) * var(--across)) / 2);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sans: Archivo, "Helvetica Neue", Arial, sans-serif;
+  --hand: Recursive, "Comic Sans MS", cursive;
 
-html {
-  color: var(--ink);
-  background: var(--paper);
-  font-family: "Recursive", system-ui, sans-serif;
-  font-variation-settings: var(--linear);
-  font-size: 100%;
-  line-height: 1.5;
-  -webkit-text-size-adjust: 100%;
+  background: var(--room);
+  color: var(--night);
+  color-scheme: light;
+  scrollbar-color: color-mix(in srgb, var(--night) 55%, var(--room)) var(--room);
 }
+@supports (width: round(down, 1px, 1px)) {
+  /* Un número entero de píxeles: si no, las líneas de la cuadrícula salen borrosas. */
+  :root { --sq: round(down, min(1240px, 100vw - 2 * var(--pad)) / var(--across), 1px); }
+}
+/* La barra del portfolio ya trajo Archivo: la de acá no se vuelve a bajar. */
+[data-framed] { --sans: "Archivo Frame", Archivo, "Helvetica Neue", Arial, sans-serif; }
+
+* { box-sizing: border-box; }
+/* Sin esto, el `display` de una clase le gana al atributo `hidden`. */
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
-  /* La hoja cuadriculada llega hasta abajo aunque la pestaña sea corta. */
-  min-height: calc(100vh - var(--frame-bar, 0px));
-  background-color: var(--paper);
-  background-image: var(--grid-lines);
-  background-size: var(--sq) var(--sq);
-  /* app.js corre la cuadrícula de la página para que coincida con la del lienzo */
-  background-position: var(--grid-x, 0) var(--grid-y, 0);
+  font: 400 17px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
+p { margin: 0; text-wrap: pretty; }
+ol { list-style: none; margin: 0; padding: 0; }
+figure { margin: 0; }
+a { color: inherit; text-underline-offset: 4px; }
+h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+h1, h2 { font-weight: 620; font-stretch: 112%; letter-spacing: -0.022em; line-height: 1.05; }
+h2 { font-size: clamp(24px, 2.2vw, 32px); }
+h3 { font-size: 18px; font-weight: 600; font-stretch: 104%; letter-spacing: -0.01em; line-height: 1.3; }
+h4 { font-size: 16px; font-weight: 600; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.sheet {
-  max-width: calc(var(--sq) * 56);
-  margin: 0 auto;
-  padding: calc(var(--sq) * 2) calc(var(--sq) * 2) calc(var(--sq) * 3);
-}
-
-/* --- Encabezado --- */
-.masthead {
+/* --- La sala: el encabezado ----------------------------------------------------------------- */
+header {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  column-gap: var(--sq);
-  margin-bottom: calc(var(--sq) * 2);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 14px clamp(36px, 4.4vw, 64px);
+  padding: clamp(16px, 3.6vh, 38px) var(--side) clamp(18px, 3vh, 30px);
 }
-
-.wordmark {
-  margin: 0;
-  font-weight: 650;
-  color: var(--ink-soft);
-}
-
-h1 {
-  grid-column: 1 / -1;
-  margin: var(--sq) 0 0;
-  max-width: 24ch;
-  font-size: 2.25rem;
-  line-height: 1.15;
-  font-weight: 700;
-  font-variation-settings: var(--casual);
-  letter-spacing: -0.01em;
-}
-
-.lead {
-  grid-column: 1 / -1;
-  margin: 12px 0 0;
-  max-width: 60ch;
-  font-size: 1.125rem;
-  color: var(--ink-soft);
-}
-
-.byline {
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: 1 / -1;
-  gap: 4px var(--sq);
-  margin: 12px 0 0;
-}
-
-.byline span {
-  font-weight: 650;
-}
-
-/* Los nombres de los otros proyectos no se parten en el guion. */
-.projects a {
-  white-space: nowrap;
-}
-
-.lang {
-  display: inline-flex;
-}
-
-.lang button {
-  min-width: 44px;
-  border-radius: 0;
-}
-
-.lang button:first-child {
-  border-radius: 3px 0 0 3px;
-}
-
-.lang button:last-child {
-  margin-left: -1.5px;
-  border-radius: 0 3px 3px 0;
-}
-
-.lang button[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-
+h1 { font-size: clamp(33px, 4.6vw, 62px); }
+.lead { max-width: 50ch; justify-self: end; }
+.masthead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.wordmark { font-size: 18px; font-weight: 680; font-stretch: 112%; letter-spacing: -0.01em; }
+.byline { display: flex; flex-wrap: wrap; gap: 0 20px; margin-right: auto; }
+.lang { display: flex; gap: 4px; margin-right: -10px; }
+.lang button { min-height: 44px; padding: 0 10px; border: 0; background: none; cursor: pointer; }
+.lang button[aria-pressed="true"] { text-decoration: underline 2px; text-underline-offset: 6px; }
 /* Con la barra del portfolio arriba (frame.js), lo que ella ya tiene no se repite. */
-[data-framed] :is(.wordmark, .lang, .byline) {
-  display: none;
-}
+[data-framed] .masthead { display: none; }
 
-[data-framed] h1 {
-  margin-top: 0;
+/* --- Los señaladores: solo en la compu, donde se guardan los dibujos -------------------------- */
+.tabs { display: flex; gap: 6px; margin-inline: var(--side); padding-left: var(--sq); }
+.tabs a {
+  padding: 11px 18px;
+  border-radius: 9px 9px 0 0;
+  background: color-mix(in srgb, #fff 24%, var(--room));
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: background 0.2s;
 }
+.tabs a:hover { background: color-mix(in srgb, #fff 48%, var(--room)); }
+.tabs a[aria-current="page"] { background: var(--paper); color: var(--ink); }
 
-/* --- Botones: etiquetas dibujadas con lápiz --- */
-button {
-  height: 32px;
-  padding: 0 14px;
-  border: 1.5px solid var(--ink-soft);
-  border-radius: 3px;
-  background: var(--paper);
+/* --- La hoja ---------------------------------------------------------------------------------- */
+.sheet {
+  position: relative;
+  width: calc(var(--sq) * var(--across));
+  margin-inline: auto;
+  padding: var(--sq);
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 -1px / var(--sq) var(--sq),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) -1px 0 / var(--sq) var(--sq),
+    var(--paper);
   color: var(--ink);
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 550;
-  cursor: pointer;
 }
-
-button:hover:not(:disabled):not([aria-pressed="true"]) {
-  background: var(--hover);
-}
-
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-a {
-  color: var(--accent);
-  text-underline-offset: 3px;
-}
-
-/* --- La mesa: dibujo, lo que ve la red y la respuesta --- */
 .bench {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--sq) * 2);
+  isolation: isolate;
+  display: grid;
+  /* Todo cae sobre las líneas de la hoja: 14 cuadraditos por panel, y 3 y 2 entre ellos. */
+  grid-template-columns: calc(var(--sq) * 17) calc(var(--sq) * 16) calc(var(--sq) * 14);
+  align-items: start;
 }
-
-.panel {
-  width: var(--box);
-  max-width: 100%;
-  margin: 0;
-}
-
-figcaption,
+.panel { min-width: 0; max-width: calc(var(--sq) * 14); }
 .caption {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   height: calc(var(--sq) * 2);
-  margin: 0;
-  padding-bottom: 6px;
-  font-size: 1rem;
-  font-weight: 650;
+  font-size: 18px;
+  font-weight: 600;
+  font-stretch: 104%;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
-
-.pad {
-  position: relative;
-  width: var(--box);
-  max-width: 100%;
-  aspect-ratio: 1;
-  border: 1.5px solid var(--ink-soft);
-  background-color: var(--paper);
-  background-image: var(--grid-lines);
-  background-size: var(--sq) var(--sq);
-  background-position: -1px -1px;
+.caption figcaption { margin-right: auto; }
+.caption button {
+  align-self: stretch;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  cursor: pointer;
 }
+.caption button:last-child { margin-right: -10px; }
+.caption button:enabled:hover { text-decoration: underline 2px; text-underline-offset: 6px; }
+.caption button:disabled { opacity: 0.5; cursor: default; }
 
+/* El borde va por afuera (box-shadow): adentro entran 14 cuadraditos justos. */
+.pad, .seen { display: block; width: 100%; aspect-ratio: 1; box-shadow: 0 0 0 1.5px var(--ink); }
+.pad { position: relative; }
 #pad {
   position: absolute;
   inset: 0;
@@ -228,865 +170,327 @@ figcaption,
   user-select: none;
   -webkit-user-select: none;
 }
-
 .pad-hint {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  margin: 0;
-  padding: var(--sq);
-  text-align: center;
-  font-size: 1.125rem;
-  font-variation-settings: var(--casual);
+  padding: calc(var(--sq) * 2);
   color: var(--ink-soft);
+  text-align: center;
+  text-wrap: balance;
   pointer-events: none;
 }
+.note { max-width: 62ch; color: var(--ink-soft); font-size: 15.5px; line-height: 1.45; }
+.panel .note { padding-top: 12px; }
+.note-warn { color: var(--ink); font-weight: 600; }
 
-.pad-hint[hidden] {
-  display: none;
+/* --- La lupa: qué se recorta del dibujo, y dónde termina en lo que ve la red ------------------- */
+.lens {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 1.5;
+  pointer-events: none;
 }
+.lens polygon { fill: rgb(35 80 196 / 0.09); stroke: none; }
+.lens rect { stroke: var(--ink); }
 
-.tools {
-  display: flex;
-  gap: 12px;
-  height: calc(var(--sq) * 2);
-  align-items: flex-end;
-}
-
-.seen {
-  display: block;
-  width: var(--box);
-  max-width: 100%;
-  aspect-ratio: 1;
-  border: 1.5px solid var(--ink-soft);
-  background: var(--paper);
-}
-
-.note {
-  margin: 10px 0 0;
-  font-size: 0.875rem;
-  line-height: 1.45;
-  color: var(--ink-soft);
-}
-
-.note-warn {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-/* La respuesta: el número escrito grande y un gráfico de barras hecho con regla, donde cada
-   cuadradito vale un 10%. */
+/* --- La respuesta ------------------------------------------------------------------------------ */
 .verdict {
   display: grid;
   grid-template-columns: calc(var(--sq) * 3) 1fr;
   align-items: center;
-  column-gap: 12px;
+  column-gap: calc(var(--sq) / 2);
   height: calc(var(--sq) * 4);
 }
-
-.verdict-digit {
-  font-size: 4.5rem;
-  line-height: 1;
-  font-weight: 700;
-  font-variation-settings: var(--casual);
+.verdict-digit, .exam-digit {
   color: var(--accent);
+  font: 700 calc(var(--sq) * 4.2) / 1 var(--hand);
+  font-variation-settings: "CASL" 1;
   text-align: center;
 }
-
-.verdict-text {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-}
-
-.bars {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.bars li {
+.verdict-text { line-height: 1.35; }
+.bars li, .digit-rows li {
   display: grid;
-  grid-template-columns: var(--sq) calc(var(--sq) * 10) calc(var(--sq) * 3);
+  grid-template-columns: var(--sq) calc(var(--sq) * 10) 1fr;
   align-items: center;
   height: var(--sq);
 }
-
-.bar-label {
-  font-variation-settings: var(--casual);
-  font-weight: 650;
-  font-size: 0.9375rem;
-  line-height: 1;
-  text-align: center;
-  color: var(--ink-soft);
-}
-
-.bar-track {
-  position: relative;
-  height: 100%;
-  border-left: 1.5px solid var(--ink-soft); /* el eje, trazado con regla */
-  background-image: linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px);
-  background-size: var(--sq) 100%;
-  background-position: -1px 0;
-}
-
-.bar {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 0;
-  width: 0;
-  background: var(--pencil);
-  transition: width 120ms ease-out;
-}
-
-.bar-value {
-  padding-left: 8px;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-soft);
-}
-
-.bars li.chosen .bar {
-  background: var(--accent);
-}
-
-.bars li.chosen .bar-label,
-.bars li.chosen .bar-value {
-  color: var(--accent);
-  font-weight: 700;
-}
+.bar-label { color: var(--ink-soft); font: 650 17px/1 var(--hand); font-variation-settings: "CASL" 1; }
+.bar-track { position: relative; height: 100%; border-left: 1.5px solid var(--ink); }
+.bar { position: absolute; inset: 22% auto 22% 0; width: 0; border-radius: 0 4px 4px 0; background: var(--pencil); }
+.bar-value { padding-left: 10px; font-size: 15px; font-weight: 500; }
+.bars .chosen .bar { background: var(--accent); }
+.bars .chosen .bar-label { color: var(--accent); }
 
 /* Mientras el servidor de la demo despierta, la grabación ocupa el lugar de la respuesta. */
-.waiting {
-  display: none;
-}
-
+.waiting { display: none; }
 .asleep .waiting {
   display: block;
   position: relative;
-  flex: 1 1 calc(var(--sq) * 14);
-  max-width: calc(var(--sq) * 30);
-  height: calc(var(--sq) * 16);
+  grid-column: 2 / -1;
+  height: calc(var(--sq) * 14);
   margin-top: calc(var(--sq) * 2); /* empieza a la altura del lienzo */
 }
+.asleep :is(.panel-seen, .panel-answer, .lens) { display: none; }
 
-.asleep :is(.panel-seen, .panel-answer) {
-  display: none;
-}
-
-/* --- Por dentro: las lupitas --- */
-.inside {
-  margin-top: calc(var(--sq) * 4);
-  max-width: calc(var(--sq) * 48);
-}
-
-.inside h2 {
-  margin: 0;
-  font-size: 1.5rem;
-  line-height: 1.25;
-  font-weight: 700;
-  font-variation-settings: var(--casual);
-}
-
-.inside-lead {
-  margin: 10px 0 0;
-  max-width: 62ch;
-}
-
-.layer {
-  margin-top: calc(var(--sq) * 2);
-}
-
-.layer h3 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
-}
-
-.layer .note {
-  margin-top: 4px;
-  max-width: 62ch;
-}
-
-/* Las dos capas en la misma grilla de 8 columnas: 16 lupitas en 2 filas, 32 en 4. */
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(8, var(--tile));
-  gap: 16px;
-  margin-top: 14px;
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-}
-
-.tile canvas {
-  display: block;
-  border: 1px solid var(--grid-strong);
-  background: var(--paper);
-  image-rendering: pixelated;
-}
-
-.tile .kernel {
-  width: 30px;
-  height: 30px;
-}
-
-.tile .map-28 {
-  width: var(--tile);
-  height: var(--tile);
-}
-
-.tile .map-14 {
-  width: calc(var(--tile) * 2 / 3);
-  height: calc(var(--tile) * 2 / 3);
-}
-
-.inside-end {
-  margin: calc(var(--sq) * 2) 0 0;
-  max-width: 62ch;
-}
-
-.colophon {
-  margin-top: calc(var(--sq) * 4);
-  padding-top: var(--sq);
-  border-top: 1.5px solid var(--ink-soft);
-  max-width: calc(var(--sq) * 48);
-  font-size: 0.875rem;
-  color: var(--ink-soft);
-}
-
-.colophon p {
-  margin: 0 0 6px;
-  max-width: 72ch;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-@media (max-width: 880px) {
-  .tiles {
-    grid-template-columns: repeat(4, var(--tile));
-  }
-}
-
-@media (max-width: 600px) {
-  :root {
-    --tile: 68px;
-  }
-
-  /* En el celular, el lienzo y la grilla de la red ocupan 16 cuadraditos: más lugar para el dedo */
-  .panel,
-  .pad,
-  .seen {
-    width: min(100%, calc(var(--sq) * 16));
-  }
-
-  .sheet {
-    padding: var(--sq);
-  }
-
-  h1 {
-    font-size: 1.875rem;
-  }
-
-  .lead {
-    font-size: 1rem;
-  }
-
-  .tiles {
-    gap: 12px;
-  }
-
-  .asleep .waiting {
-    height: calc(var(--sq) * 14);
-    margin-top: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bar {
-    transition: none;
-  }
-}
-
-/* =============================================================================================
-   Etapa 5: las pestañas, confirmar o corregir, el examen y "tu letra".
-   ============================================================================================= */
-
-[hidden] {
-  display: none !important;
-}
-
-/* --- Botón principal: el único relleno de tinta. Y un link que se ve como botón. --- */
-button.ink,
-.button.ink {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-
-button.ink:hover:not(:disabled) {
-  background: #2c3a4b;
-}
-
+/* --- Botones ------------------------------------------------------------------------------------ */
 .button {
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  padding: 0 14px;
-  border: 1.5px solid var(--ink-soft);
-  border-radius: 3px;
-  font-size: 0.9375rem;
-  font-weight: 550;
-  text-decoration: none;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: calc(var(--sq) * 1.5);
-}
-
-/* --- Las pestañas: separadores de cuaderno que asoman sobre una línea --- */
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin: 0 0 calc(var(--sq) * 2);
-  border-bottom: 1.5px solid var(--ink-soft);
-}
-
-.tabs a {
-  position: relative;
-  top: 1.5px; /* la pestaña elegida tapa la línea de abajo */
-  display: block;
-  padding: 6px 16px 5px;
-  border: 1.5px solid transparent;
-  border-bottom: 0;
-  border-radius: 4px 4px 0 0;
-  color: var(--ink-soft);
+  display: inline-block;
+  padding: 13px 20px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--night);
+  color: #fff;
+  font-size: 16px;
   font-weight: 600;
-  text-decoration: none;
-}
-
-.tabs a:hover {
-  color: var(--ink);
-  background: var(--hover);
-}
-
-.tabs a[aria-current="page"] {
-  border-color: var(--ink-soft);
-  background: var(--paper);
-  color: var(--ink);
-}
-
-/* --- ¿Acertó? --- */
-.confirm {
-  margin-top: var(--sq);
-  padding-top: 12px;
-  border-top: 1.5px dashed var(--grid-strong);
-}
-
-.confirm-ask,
-.confirm-or {
-  margin: 0 0 6px;
-  font-weight: 650;
-}
-
-.confirm-or {
-  margin-top: 12px;
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-
-/* Las teclas del 0 al 9: una fila de cuadraditos, 28 px cada uno (10 entran justo en el panel). */
-.digit-keys {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  max-width: var(--box);
-}
-
-.digit-keys button {
-  height: 28px;
-  padding: 0;
-  border-radius: 0;
-  margin-left: -1.5px;
-  font-variation-settings: var(--casual);
-  font-weight: 650;
-}
-
-.digit-keys button:first-child {
-  margin-left: 0;
-  border-radius: 3px 0 0 3px;
-}
-
-.digit-keys button:last-child {
-  border-radius: 0 3px 3px 0;
-}
-
-.save-status {
-  color: var(--ink);
-}
-
-/* --- El turno del examen --- */
-.exam-digit {
-  margin: 0;
-  height: calc(var(--sq) * 6);
-  font-size: 7.5rem;
-  line-height: calc(var(--sq) * 6);
-  font-weight: 700;
-  font-variation-settings: var(--casual);
-  color: var(--ink);
-}
-
-.exam-count {
-  margin: 0 0 10px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-soft);
-}
-
-/* La grilla del avance: un cuadradito por dibujo, como los de la hoja. Rayado en lápiz los
-   hechos; con birome el que toca. No dice si acertó: eso recién al final. */
-.exam-progress {
-  display: grid;
-  grid-template-columns: repeat(10, var(--sq));
-  margin: 0 0 var(--sq);
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--grid-strong);
-  border-left: 1px solid var(--grid-strong);
-  width: fit-content;
-}
-
-.exam-progress li {
-  width: var(--sq);
-  height: var(--sq);
-  border-right: 1px solid var(--grid-strong);
-  border-bottom: 1px solid var(--grid-strong);
-}
-
-.exam-progress li.drawn {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--pencil) 0 1.5px,
-    transparent 1.5px 4px
-  );
-}
-
-.exam-progress li.now {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.exam-next {
-  min-width: calc(var(--sq) * 9);
-}
-
-/* --- La hoja del examen: la explicación y, al final, la corrección --- */
-.exam-sheet {
-  max-width: calc(var(--sq) * 36);
-}
-
-.exam-sheet h2,
-.report h2 {
-  margin: 0 0 12px;
-  font-size: 1.75rem;
   line-height: 1.2;
-  font-weight: 700;
-  font-variation-settings: var(--casual);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s;
 }
+.button:focus-visible { outline-color: var(--night); } /* su texto es blanco, y la hoja también */
+.button:hover { background: color-mix(in srgb, #fff 18%, var(--night)); }
+.button.line { background: none; color: inherit; box-shadow: inset 0 0 0 1.5px currentColor; }
+.button.line:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+.button.plain { padding-inline: 12px; background: none; color: inherit; }
+.button.plain:hover { text-decoration: underline 2px; text-underline-offset: 6px; }
+.button:disabled { opacity: 0.45; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: calc(var(--sq) * 1.5); }
 
-.exam-sheet p {
-  max-width: 62ch;
-}
-
-.exam-done-note {
-  margin-bottom: var(--sq);
-}
-
-/* La corrección: cada turno en su casillero, en el orden en que se dibujó. Los bien, en birome
-   azul; los mal, en naranja y con el círculo de la maestra, y lo que leyó la red arriba. */
-.correction {
-  --cell: calc(var(--sq) * 2);
+/* --- Por dentro: las lupitas, a escala ----------------------------------------------------------- */
+.inside {
   display: grid;
-  grid-template-columns: repeat(10, var(--cell));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  width: fit-content;
-  border-top: 1px solid var(--grid-strong);
-  border-left: 1px solid var(--grid-strong);
+  grid-template: "text text" "one two" / calc(var(--sq) * 20) calc(var(--sq) * 23);
+  justify-content: space-between;
+  gap: calc(var(--sq) * 1.5) 0;
+  margin-top: var(--sq);
+  padding-bottom: calc(var(--sq) * 2);
 }
+.inside-text { grid-area: text; }
+.inside-text p { max-width: 62ch; margin-top: 12px; }
+.layer-1 { grid-area: one; }
+.layer-2 { grid-area: two; }
+.layer .note { min-height: calc(3em * 1.45); margin-top: 4px; }
+.tiles { display: grid; gap: var(--sq); margin-top: 12px; }
+.tiles-28 { grid-template-columns: repeat(4, 1fr); column-gap: 0; }
+.tiles-14 { grid-template-columns: repeat(8, 1fr); }
+.tile { display: grid; }
+/* Lo que busca cada lupita, de un cuadradito, pegado a la izquierda de su mapa. */
+.tiles-28 .tile { grid-template-columns: var(--sq) 1fr; }
+.tile canvas { display: block; width: 100%; aspect-ratio: 1; background: var(--paper); image-rendering: pixelated; }
+.tile [class^="map"] { box-shadow: 0 0 0 1px var(--grid-strong); }
+.tile .kernel { justify-self: end; width: calc(100% - 7px); box-shadow: 0 0 0 1px var(--pencil); }
+.inside-end { max-width: 44ch; margin-top: calc(var(--sq) * 1.5); font-size: 20px; font-weight: 500; line-height: 1.35; }
 
+/* --- Qué tan bien lee ------------------------------------------------------------------------------ */
+.about {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr;
+  gap: 20px clamp(36px, 4.4vw, 64px);
+  padding: clamp(48px, 9vh, 92px) var(--side);
+}
+.about p { max-width: 62ch; font-size: 18px; line-height: 1.55; }
+.about p + p { margin-top: 14px; }
+.about .ways-out { display: flex; flex-wrap: wrap; gap: 10px; max-width: none; margin-top: 26px; }
+
+/* =================================================================================================
+   Etapa 5, solo en la compu: ¿acertó?, el examen y "tu letra".
+   ================================================================================================= */
+.confirm { margin-top: var(--sq); }
+.confirm-ask { margin-bottom: 8px; font-weight: 600; }
+.confirm-or { margin: 14px 0 8px; }
+.digit-keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.digit-keys button {
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--ink-soft);
+  font: 650 17px/1 var(--hand);
+  font-variation-settings: "CASL" 1;
+  cursor: pointer;
+}
+.digit-keys button:enabled:hover { background: var(--grid); }
+.digit-keys button:disabled { opacity: 0.45; cursor: default; }
+.save-status { color: var(--ink); }
+
+/* El turno del examen: el número pedido, bien grande, y el avance. */
+.panel-exam {
+  grid-column: 2 / -1;
+  max-width: none;
+  display: grid;
+  grid-template-columns: calc(var(--sq) * 11) 1fr;
+  column-gap: calc(var(--sq) * 2);
+}
+.panel-exam .caption { grid-column: 1 / -1; }
+.exam-digit { color: var(--ink); font-size: calc(var(--sq) * 14); line-height: 1; }
+.exam-count { font-weight: 500; }
+/* Un cuadradito por dibujo. Rayado en lápiz, los hechos; con birome, el que toca. No dice si acertó:
+   eso, recién al final. */
+.exam-progress { display: grid; grid-template-columns: repeat(10, var(--sq)); width: fit-content; margin-block: 8px var(--sq); }
+.exam-progress li { height: var(--sq); box-shadow: 0 0 0 1px var(--grid-strong); }
+.exam-progress .drawn { background: repeating-linear-gradient(-45deg, var(--pencil) 0 1.5px, transparent 1.5px 5px); }
+.exam-progress .now { box-shadow: inset 0 0 0 3px var(--accent); }
+
+.exam-sheet, .report { padding: calc(var(--sq) * 2); }
+.exam-sheet p { max-width: 62ch; }
+:is(.exam-sheet, .report) h2 { margin-bottom: 14px; }
+#exam-intro > p + p, .exam-done-note { margin-block: 12px; }
+#exam-start { margin-top: 12px; }
+/* La corrección: cada turno en su casillero. Lo que leyó mal lleva el círculo de la maestra. */
+.correction { --cell: calc(var(--sq) * 2); display: grid; grid-template-columns: repeat(10, var(--cell)); width: fit-content; margin-top: var(--sq); }
 .correction li {
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--cell);
   height: var(--cell);
-  border-right: 1px solid var(--grid-strong);
-  border-bottom: 1px solid var(--grid-strong);
-  font-size: 1.375rem;
-  line-height: 1;
-  font-weight: 650;
-  font-variation-settings: var(--casual);
+  box-shadow: 0 0 0 1px var(--grid-strong);
   color: var(--accent);
+  font: 650 26px/1 var(--hand);
+  font-variation-settings: "CASL" 1;
 }
+.correction .miss { color: var(--negative); }
+.correction .miss::before { content: ""; position: absolute; inset: 20% 20% 8% 14%; border: 2px solid; border-radius: 50%; rotate: -12deg; }
+.correction .miss { padding: 6px 3px 0 0; }
+.correction .said { position: absolute; top: 2px; right: 4px; font-size: 15px; font-weight: 700; }
 
-.correction li.miss {
-  color: var(--negative);
-}
-
-.correction li.miss::before {
-  content: "";
-  position: absolute;
-  inset: 5px 7px;
-  border: 1.5px solid var(--negative);
-  border-radius: 50%;
-  transform: rotate(-12deg);
-}
-
-.correction .said {
-  position: absolute;
-  top: 1px;
-  right: 2px;
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
-
-/* --- Tu letra: el boletín --- */
-.report {
-  max-width: calc(var(--sq) * 52);
-}
-
-.report p {
-  max-width: 70ch;
-}
-
-.report-lead {
-  margin: 0 0 6px;
-  max-width: 34ch;
-  font-size: 1.5rem;
-  line-height: 1.35;
-  font-weight: 600;
-  font-variation-settings: var(--casual);
-}
-
-.report-block {
-  margin-top: calc(var(--sq) * 2);
-}
-
-/* En pantalla ancha, número por número y lo que confunde van lado a lado, como dos páginas. */
-.report-pair {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: calc(var(--sq) * 4);
-}
-
-.report-pair > .report-block {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.report-pair > .report-block:last-child {
-  flex: 1 1 calc(var(--sq) * 20);
-  max-width: calc(var(--sq) * 26);
-}
-
-.report h3 {
-  margin: 0 0 8px;
-  font-size: 1.125rem;
-  font-weight: 650;
-}
-
-.report h4 {
-  margin: var(--sq) 0 8px;
-  font-size: 1rem;
-  font-weight: 650;
-}
-
-.legend {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
-  font-size: 0.875rem;
-  color: var(--ink-soft);
-}
-
-.key {
-  display: inline-block;
-}
-
-.key-mine {
-  width: 16px;
-  height: 10px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
-
-.key-mnist {
-  width: 2px;
-  height: 14px;
-  margin-left: 14px;
-  background: var(--ink);
-}
-
-/* Una fila por número, sobre la misma regla que las barras de confianza: cada cuadradito es un
-   10%. La barra azul es tu letra; la rayita, el acierto de MNIST con ese número. */
-.digit-chart {
-  position: relative;
-}
-
-.digit-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.digit-rows li {
-  display: grid;
-  grid-template-columns: var(--sq) calc(var(--sq) * 10) calc(var(--sq) * 4);
-  align-items: center;
-  height: calc(var(--sq) + 4px);
-  border-radius: 3px;
-}
-
-.digit-rows li:hover,
-.digit-rows li:focus-visible {
-  background: var(--hover);
-}
-
-.digit-rows .bar-track {
-  position: relative;
-  height: 100%;
-  border-left: 1.5px solid var(--ink-soft);
-  background-image: linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px);
-  background-size: var(--sq) 100%;
-  background-position: -1px 0;
-}
-
-.digit-rows .bar {
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 0;
-  border-radius: 0 4px 4px 0; /* redondeada en la punta, recta contra el eje */
-  background: var(--accent);
-}
-
-.digit-rows .mnist {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink);
-}
-
-.digit-rows .bar-value {
-  padding-left: 8px;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-
-.digit-rows li.empty .bar-value {
-  color: var(--ink-soft);
-}
-
+.report p { max-width: 66ch; }
+.report-lead { max-width: 40ch; margin-bottom: 8px; font-size: 22px; font-weight: 500; line-height: 1.35; }
+#report-empty-text { margin-bottom: 18px; }
+.report-block { margin-top: calc(var(--sq) * 2); }
+.report-block > :is(h3, h4) { margin-bottom: 8px; }
+.report-block > h4 { margin-top: var(--sq); }
+.report-pair { display: flex; flex-wrap: wrap; column-gap: calc(var(--sq) * 4); }
+.report-pair > .report-block:last-child { flex: 1 1 calc(var(--sq) * 20); }
+.legend { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--ink-soft); font-size: 15.5px; }
+.key-mine { width: 18px; height: 11px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.key-mnist { width: 2px; height: 16px; margin-left: 14px; background: var(--ink); }
+/* Una fila por número, con la misma regla que las barras de la respuesta: la azul es tu letra; la
+   rayita, el acierto de MNIST con ese número. */
+.digit-chart { position: relative; }
+.digit-rows li { grid-template-columns: var(--sq) calc(var(--sq) * 10) 6em; height: calc(var(--sq) * 1.2); }
+.digit-rows li:is(:hover, :focus-visible) { background: var(--grid); }
+.digit-rows .bar { background: var(--accent); }
+.digit-rows .mnist { position: absolute; inset-block: 2px; width: 2px; margin-left: -1px; background: var(--ink); }
+.digit-rows .empty .bar-value { color: var(--ink-soft); }
 .tip {
   position: absolute;
+  left: calc(var(--sq) * 4);
   z-index: 2;
-  margin: 0;
-  max-width: calc(var(--sq) * 14);
-  padding: 6px 10px;
-  border: 1.5px solid var(--ink-soft);
-  border-radius: 3px;
-  background: var(--paper);
-  font-size: 0.8125rem;
+  max-width: calc(var(--sq) * 13);
+  padding: 9px 13px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
   line-height: 1.4;
   pointer-events: none;
 }
+/* Los dibujos que leyó mal: la misma grilla de 28 × 28 que vio la red, en chiquito. */
+.mistakes { display: flex; flex-wrap: wrap; gap: 14px 12px; }
+.mistakes figure { width: 84px; }
+.mistakes canvas { display: block; width: 56px; height: 56px; box-shadow: 0 0 0 1px var(--grid-strong); background: var(--paper); image-rendering: pixelated; }
+.mistakes figcaption { margin-top: 5px; color: var(--ink-soft); font-size: 14px; line-height: 1.3; }
+.exams { border-collapse: collapse; background: var(--paper); }
+.exams :is(th, td) { padding: 6px 22px 6px 10px; border: 1px solid var(--grid-strong); text-align: left; }
+.exams th { font-weight: 600; }
+.exams .num { text-align: right; }
+.sql { max-width: 100%; margin-top: 12px; }
+.sql summary { width: fit-content; font-size: 15.5px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.sql pre { margin: 8px 0 0; padding: 12px 16px; overflow-x: auto; border-radius: 6px; background: var(--ink); color: #fff; font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.sql code { font: inherit; }
+.report-setup { margin-top: calc(var(--sq) * 2); }
 
-.confusions {
-  margin: 0;
-  padding-left: 1.4em;
+/* --- Tablet: la respuesta pasa abajo, y las dos capas también ------------------------------------- */
+@media (max-width: 960px) {
+  :root { --across: 33; --pad: clamp(10px, 3vw, 36px); }
+  header { grid-template-columns: 1fr; padding-inline: calc(var(--side) + 6px); }
+  .lead { justify-self: start; }
+  .bench { grid-template-columns: calc(var(--sq) * 17) calc(var(--sq) * 14); row-gap: var(--sq); }
+  .panel-answer { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; max-width: none; }
+  .panel-answer .odds { padding-top: calc(var(--sq) * 2); }
+  .asleep .waiting { grid-column: 1 / -1; margin-top: 0; }
+  .panel-exam { grid-column: 2; grid-template-columns: 1fr; }
+  .exam-digit { font-size: calc(var(--sq) * 6); }
+  .inside { grid-template: "text" "one" "two" / minmax(0, 1fr); }
+  .layer .note { min-height: 0; }
+  .tiles { max-width: calc(var(--sq) * 23); }
+  .tiles-28 { max-width: calc(var(--sq) * 20); }
+  .about { grid-template-columns: 1fr; padding-inline: calc(var(--side) + 6px); }
+  .correction { --cell: calc(var(--sq) * 1.75); }
 }
 
-.confusions li {
-  margin-bottom: 2px;
-}
-
-/* Los dibujos que leyó mal: la misma grilla de 28×28 que vio la red, en chiquito. */
-.mistakes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px 12px;
-}
-
-.mistakes figure {
-  margin: 0;
-  width: 72px;
-}
-
-.mistakes canvas {
-  display: block;
-  width: 56px;
-  height: 56px;
-  border: 1px solid var(--grid-strong);
-  background: var(--paper);
-  image-rendering: pixelated;
-}
-
-.mistakes figcaption {
-  display: block;
-  height: auto;
-  padding: 0;
-  margin-top: 3px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.3;
-  color: var(--ink-soft);
-}
-
-.exams {
-  border-collapse: collapse;
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.exams th,
-.exams td {
-  padding: 4px 18px 4px 0;
-  text-align: left;
-  border-bottom: 1px solid var(--grid-strong);
-}
-
-.exams th {
-  font-weight: 650;
-  border-bottom: 1.5px solid var(--ink-soft);
-}
-
-.exams .num {
-  text-align: right;
-}
-
-/* La consulta SQL de cada bloque, a la vista para quien la quiera leer. */
-.sql {
-  margin-top: 10px;
-  max-width: 100%;
-}
-
-.sql summary {
-  width: fit-content;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--accent);
-  cursor: pointer;
-}
-
-.sql pre {
-  margin: 8px 0 0;
-  padding: 10px 14px;
-  overflow-x: auto;
-  border-left: 3px solid var(--grid-strong);
-  background: rgba(247, 245, 239, 0.92);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-/* El SQL en letra de máquina de escribir: las columnas alineadas se leen como en el código. */
-.sql code {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-}
-
-.report-setup {
-  margin-top: calc(var(--sq) * 2);
-  max-width: 70ch;
-}
-
+/* --- Celular: el lienzo de borde a borde y, debajo, lo que ve la red al lado de la respuesta -------- */
 @media (max-width: 600px) {
-  /* En el celular, lo que hay que dibujar va arriba del lienzo, en una sola línea: se ve sin
-     bajar la página. La grilla del avance queda para la pantalla grande. */
-  .bench {
-    gap: var(--sq);
-  }
+  :root { --across: 18; }
+  header { gap: 10px; }
+  .lead { font-size: 16px; line-height: 1.42; }
+  .lead-more { display: none; } /* así el lienzo y la respuesta entran en la primera pantalla */
+  .lang { margin-left: -10px; }
+  .bench { grid-template-columns: calc(var(--sq) * 7.5) 1fr; column-gap: var(--sq); row-gap: var(--sq); padding-top: 4px; }
+  .panel { max-width: none; }
+  .panel-draw { grid-column: 1 / -1; }
+  .panel-draw .caption { height: 44px; font-size: 17px; }
+  /* Lo que ve la red es el cuadro, y su nombre va abajo: arriba pasan las rayas de la lupa. */
+  .panel-seen { display: contents; }
+  .seen { grid-area: 2 / 1; }
+  .panel-seen .note { grid-column: 1 / -1; padding-top: 0; }
+  .panel-seen .caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .panel-answer { display: contents; }
+  /* Con el número dibujado a la derecha, las rayas de la lupa pasan por acá: van por atrás. */
+  .answer { grid-area: 2 / 2; position: relative; z-index: 2; }
+  .answer .caption { width: fit-content; height: auto; margin: 0 0 6px -4px; padding: 0 4px; background: var(--paper); font-size: 17px; }
+  .answer .verdict { grid-template-columns: 1fr; align-items: start; height: auto; }
+  .verdict-digit { font-size: calc(var(--sq) * 3.4); text-align: left; }
+  .verdict-text { font-size: 16px; line-height: 1.3; }
+  .odds { grid-column: 1 / -1; }
+  .panel-answer .odds { padding-top: 0; }
+  .bar-value { padding-left: 8px; }
+  .inside { row-gap: calc(var(--sq) * 2); }
+  .tiles-14 { column-gap: calc(var(--sq) * 4 / 7); row-gap: calc(var(--sq) * 4 / 7); }
+  .tiles-28 { row-gap: calc(var(--sq) / 2); }
+  .asleep .waiting { height: calc(var(--sq) * 13); }
 
-  .panel-exam {
-    order: -1;
-    display: grid;
-    grid-template-columns: auto auto 1fr;
-    align-items: center;
-    column-gap: 12px;
-  }
+  /* El examen: lo que hay que dibujar va arriba del lienzo, y se ve sin bajar la página. */
+  .panel-exam { order: -1; grid-column: 1 / -1; grid-template-columns: auto auto 1fr; align-items: center; column-gap: 12px; }
+  .panel-exam .caption { grid-column: auto; height: auto; }
+  .exam-digit { font-size: calc(var(--sq) * 3); }
+  .exam-side { display: contents; }
+  .exam-count { text-align: right; }
+  .exam-progress, .exam-why { display: none; }
+  .exam-next, #exam-problem { grid-column: 1 / -1; }
+  .exam-next { margin-top: 10px; }
+  .exam-sheet, .report { padding: calc(var(--sq) * 1.5) var(--sq); }
+  .correction { --cell: calc(var(--sq) * 1.6); }
+  .correction li { height: calc(var(--sq) * 2.2); font-size: 20px; }
+  .correction .miss { padding: 13px 0 0; }
+  .correction .miss::before { inset: 36% 8% 6%; }
+  .correction .said { right: 3px; font-size: 14px; }
+  .report-lead { font-size: 20px; }
+  .tabs { padding-left: 0; }
+  .tabs a { padding: 10px 13px; }
+  .digit-rows li { grid-template-columns: var(--sq) calc(var(--sq) * 10) 1fr; }
+  .exams :is(th, td) { padding: 5px 8px; font-size: 15px; }
+}
 
-  .panel-exam .caption {
-    height: auto;
-    padding: 0;
-  }
+/* Un celular bajo, o con las barras del navegador a la vista: entran igual el lienzo y la respuesta. */
+@media (max-width: 600px) and (max-height: 720px) {
+  header { gap: 2px; padding-block: 8px 12px; }
+  h1 { font-size: 30px; }
+  .bench { grid-template-columns: calc(var(--sq) * 6) 1fr; padding-top: 0; }
+  .answer .caption { margin-bottom: 2px; }
+  .verdict-digit { font-size: calc(var(--sq) * 2.6); }
+  .verdict-text { font-size: 15.5px; }
+}
 
-  .exam-digit {
-    height: auto;
-    font-size: 3.5rem;
-    line-height: 1;
-  }
-
-  .exam-count {
-    margin: 0;
-  }
-
-  .exam-progress,
-  .panel-exam > .note:last-child {
-    display: none;
-  }
-
-  .exam-next,
-  #exam-problem {
-    grid-column: 1 / -1;
-  }
-
-  .exam-next {
-    margin-top: 10px;
-  }
-
-  .correction {
-    --cell: 30px;
-  }
-
-  .correction li {
-    font-size: 1.125rem;
-  }
-
-  .correction li.miss::before {
-    inset: 3px 4px;
-  }
-
-  .digit-rows li {
-    grid-template-columns: var(--sq) calc(var(--sq) * 10) 1fr;
-  }
-
-  .report-lead {
-    font-size: 1.25rem;
-  }
-
-  .tabs a {
-    padding: 6px 12px 5px;
-  }
+/* --- Movimiento: una sola entrada, el ejemplo que se dibuja solo (app.js) ----------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .bar { transition: width 0.12s ease-out; }
 }

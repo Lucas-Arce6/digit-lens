@@ -11,7 +11,7 @@ By **Lucas Arce** · [LinkedIn](https://www.linkedin.com/in/arce-lucas) · [Live
 - **What I found:** preparing the drawing matters more than the network. The same small digit in a
   corner is read right 99% of the time, or 7% if that step is skipped.
 
-![Drawing a 9 in the app: with only the loop drawn, the network reads a 0; when the stem is added, it reads a 9. Next to the drawing, the 28×28 grid the network receives and the confidence bars](docs/media/draw-a-nine.gif)
+![Drawing a 9 in the app: with only the loop drawn, the network reads a 0; when the stem is added, it reads a 9. A frame follows the drawing, and two lines lead from it to where it lands in the 28×28 grid the network receives; next to them, the confidence bars](docs/media/draw-a-nine.gif)
 
 *Drawing a 9. With only the loop, the network is sure it's a 0; the stem turns it into a 9. In
 the middle, what the network really gets: the strokes redrawn, cropped, shrunk and centered
@@ -41,7 +41,7 @@ Docker · plain JavaScript and Canvas.
 - **Re-grades without redrawing.** The raw strokes are stored, so a saved exam can be graded
   again with another network or other preprocessing.
 
-![Inside the network for that 9: 16 first-layer filters, each above the map of where it lights up, and the 32 maps of the second layer](docs/media/lenses.png)
+![Inside the network for that 9: 16 first-layer filters, each beside the map of where it lights up, and the 32 maps of the second layer](docs/media/lenses.png)
 
 ## Results
 
@@ -115,10 +115,9 @@ write them with a long flag on top, as is common in Argentina, and it read three
 one at 100% confidence. MNIST was written in the United States, where a 1 is mostly a single
 straight stroke. Finding that kind of gap is what the test is for.
 
-![The report: accuracy per digit with the MNIST reference, the most common confusions, the misread drawings, and the SQL query behind each block](docs/etapa5-tu-letra.png)
+![The report: accuracy per digit with the MNIST reference, the most common confusions, the misread drawings, and the SQL query behind each block](docs/media/report.png)
 
-*The report, from a test exam with synthetic strokes (the interface is in Spanish here: I'm from
-Argentina; there's an EN button).*
+*The report, from a test exam with synthetic strokes.*
 
 ## How it works
 
@@ -233,5 +232,6 @@ Lo construí con Claude Code, etapa por etapa, con tests y un pull request revis
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The page uses the [Recursive](https://www.recursive.design/) font
-(SIL Open Font License, in `app/static/fonts/`).
+MIT, see [LICENSE](LICENSE). The page uses the [Archivo](https://github.com/Omnibus-Type/Archivo)
+and [Recursive](https://www.recursive.design/) fonts (SIL Open Font License, in
+`app/static/fonts/`).
